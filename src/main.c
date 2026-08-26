@@ -6,11 +6,13 @@
 #include "process.h"
 #include "formats.h"
 #include "transcribe.h"
+#include "backend.h"
 
 /* dependencias (GLib / GTK) */
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
 #include <stdio.h>
+#include <string.h>
 
 /*
  * main.c — punto de entrada de Ana-Trans.
@@ -25,6 +27,7 @@
  *   TRANSCRIPT_LANG     -> "auto", "es", "en", ... (por defecto "auto")
  *   TRANSCRIPT_FORMAT   -> "txt", "markdown", "latex", "docx", "pdf"
  *                          (por defecto "docx")
+ *   TRANSCRIBE_BACKEND  -> "auto", "cpu", "openblas", "cuda" o "vulkan"
  *
  * [PROYECTO]    arranque y despacho CLI/GUI.
  * [DEPENDENCIA] GTK 4 (g_application_run), GLib.
@@ -39,8 +42,36 @@ cli_report (const ProcessReport *r, gpointer user_data)
         g_print ("           %s\n", r->message);
 }
 
+static void
+cli_print_help (const char *program)
+{
+    g_print ("Uso: %s [opciones] <archivo|carpeta>...\n\n", program);
+    g_print ("Opciones:\n");
+    g_print ("  --backend <id>    auto, cpu, openblas, cuda o vulkan\n");
+    g_print ("  --list-backends   muestra backends compilados y accesibles\n");
+    g_print ("  --help            muestra esta ayuda\n\n");
+    g_print ("También puede usarse TRANSCRIBE_BACKEND o config.ini.\n");
+}
+
+static void
+cli_list_backends (void)
+{
+    g_print ("Backends de transcripción:\n");
+
+    const GPtrArray *list = backend_list ();
+    for (guint i = 0; list != NULL && i < list->len; i++) {
+        const BackendInfo *info = g_ptr_array_index (list, i);
+        g_print ("  %-10s %s", backend_to_string (info->id),
+                 info->available ? "disponible" : "no disponible");
+        if (info->reason != NULL)
+            g_print (": %s", info->reason);
+        g_print ("\n");
+    }
+}
+
 static int
-cli_process (const char *const *paths, int n_paths)
+cli_process (const char *const *paths, int n_paths,
+             TranscribeBackend requested_backend)
 {
     GPtrArray *all = g_ptr_array_new_with_free_func (g_free);
 
@@ -96,18 +127,33 @@ cli_process (const char *const *paths, int n_paths)
     const char *lang   = config_get_transcript_lang ();
     const char *fmt    = config_get_transcript_format ();
     const FormatWriter *writer = formats_from_string (fmt);
+    TranscribeBackend effective_backend = backend_resolve (requested_backend);
+
+    if (requested_backend != TRANSCRIBE_BACKEND_AUTO &&
+        !backend_is_available (requested_backend)) {
+        g_printerr ("El backend '%s' no está disponible: %s\n",
+                    backend_to_string (requested_backend),
+                    backend_unavailable_reason (requested_backend));
+        g_free (out);
+        batch_free_file_list (all);
+        return 1;
+    }
 
     g_print ("Procesando %u archivo(s) (ffmpeg -> whisper):\n", all->len);
     g_print ("  Modelo : %s\n", model);
     g_print ("  Idioma : %s\n", lang);
     g_print ("  Formato: %s\n", fmt);
+    g_print ("  Backend solicitado: %s\n", backend_to_string (requested_backend));
+    g_print ("  Backend efectivo  : %s\n", backend_to_string (effective_backend));
     g_print ("  Salida : %s\n", out);
 
     guint total = all->len;
     int ok = process_run_batch ((const char *const *) all->pdata,
-                                (int) total, out, model, lang, writer,
-                                NULL, /* sin barra de progreso en CLI */
-                                cli_report, NULL);
+                                 (int) total, out, model,
+                                 effective_backend,
+                                 lang, writer,
+                                 NULL, /* sin barra de progreso en CLI */
+                                 cli_report, NULL);
 
     g_print ("Resumen: %d de %u procesados correctamente.\n", ok, total);
 
@@ -133,10 +179,77 @@ main (int argc, char **argv)
 
     formats_init (); /* registro de formatos de salida */
     config_init ();  /* preferencias del usuario */
+    backend_init ();  /* detección de CPU/OpenBLAS/CUDA/Vulkan */
 
     /* Con argumentos de ruta: modo CLI headless (sin GUI). */
-    if (argc > 1)
-        return cli_process ((const char *const *) (argv + 1), argc - 1);
+    if (argc > 1) {
+        GPtrArray *paths = g_ptr_array_new ();
+        const char *backend_arg = NULL;
+        gboolean list_backends = FALSE;
+        gboolean help = FALSE;
+
+        for (int i = 1; i < argc; i++) {
+            if (g_strcmp0 (argv[i], "--help") == 0 ||
+                g_strcmp0 (argv[i], "-h") == 0) {
+                help = TRUE;
+            } else if (g_strcmp0 (argv[i], "--list-backends") == 0) {
+                list_backends = TRUE;
+            } else if (g_strcmp0 (argv[i], "--backend") == 0) {
+                if (++i >= argc) {
+                    g_printerr ("Falta el valor de --backend.\n");
+                    g_ptr_array_free (paths, TRUE);
+                    backend_shutdown ();
+                    return 2;
+                }
+                backend_arg = argv[i];
+            } else if (g_str_has_prefix (argv[i], "--backend=")) {
+                backend_arg = argv[i] + strlen ("--backend=");
+            } else if (argv[i][0] == '-') {
+                g_printerr ("Opción desconocida: %s\n", argv[i]);
+                g_ptr_array_free (paths, TRUE);
+                backend_shutdown ();
+                return 2;
+            } else {
+                g_ptr_array_add (paths, argv[i]);
+            }
+        }
+
+        if (help) {
+            cli_print_help (argv[0]);
+            g_ptr_array_free (paths, TRUE);
+            backend_shutdown ();
+            return 0;
+        }
+        if (list_backends) {
+            cli_list_backends ();
+            g_ptr_array_free (paths, TRUE);
+            backend_shutdown ();
+            return 0;
+        }
+        if (paths->len == 0) {
+            g_printerr ("No se indicó ningún archivo o carpeta.\n");
+            cli_print_help (argv[0]);
+            g_ptr_array_free (paths, TRUE);
+            backend_shutdown ();
+            return 2;
+        }
+
+        const char *configured = (backend_arg != NULL)
+                                    ? backend_arg
+                                    : config_get_transcription_backend ();
+        if (!backend_string_is_valid (configured)) {
+            g_printerr ("Backend desconocido: %s\n", configured);
+            g_ptr_array_free (paths, TRUE);
+            backend_shutdown ();
+            return 2;
+        }
+        TranscribeBackend requested = backend_from_string (configured);
+        int status = cli_process ((const char *const *) paths->pdata,
+                                  (int) paths->len, requested);
+        g_ptr_array_free (paths, TRUE);
+        backend_shutdown ();
+        return status;
+    }
 
     /* Sin argumentos: GUI GTK. */
     controller_init ();
@@ -146,6 +259,7 @@ main (int argc, char **argv)
 
     int status = g_application_run (G_APPLICATION (app), argc, argv);
     controller_shutdown ();
+    backend_shutdown ();
     g_object_unref (app);
     return status;
 }

@@ -178,6 +178,27 @@ msgstr "Lista vaciada."
 msgid "No se pudo cambiar el idioma (catálogo no encontrado)."
 msgstr "No se pudo cambiar el idioma (catálogo no encontrado)."
 
+msgid "Backend de transcripción:"
+msgstr "Backend de transcripción:"
+
+msgid "Backend efectivo"
+msgstr "Backend efectivo"
+
+msgid "Automático"
+msgstr "Automático"
+
+msgid "CPU normal"
+msgstr "CPU normal"
+
+msgid "CPU + OpenBLAS"
+msgstr "CPU + OpenBLAS"
+
+msgid "NVIDIA GPU (CUDA)"
+msgstr "NVIDIA GPU (CUDA)"
+
+msgid "GPU (Vulkan)"
+msgstr "GPU (Vulkan)"
+
 #: src/gui.c src/models.c
 msgid "Descargado"
 msgstr "Descargado"

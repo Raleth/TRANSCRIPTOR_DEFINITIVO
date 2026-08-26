@@ -12,6 +12,8 @@ Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg
 - **Easy mode** (default): 3 Whisper models, auto-downloaded on first run and reused afterwards.
 - **Custom mode**: use any whisper.cpp `.bin` model.
 - **Multilingual UI** (es/en): switch the interface language at runtime, without restarting.
+- Backend selection: standard CPU, CPU + OpenBLAS, NVIDIA CUDA, Vulkan, or automatic.
+- Backends that are not compiled, lack a driver, or are incompatible with the hardware are disabled automatically.
 
 ## Requirements
 
@@ -60,6 +62,18 @@ Environment variables:
 | `OUTPUT_DIR` | Output folder | `transcripciones/` |
 | `WHISPER_MODEL` | Path to a custom `.bin` model (custom mode) | — |
 | `FFMPEG_BIN` | ffmpeg executable | vcpkg build / `PATH` |
+| `TRANSCRIBE_BACKEND` | `auto`, `cpu`, `openblas`, `cuda`, or `vulkan` | `auto` |
+
+Inspect backend availability:
+
+```sh
+./build/linux/transcriptor --list-backends
+```
+
+CUDA requires an NVIDIA GPU and driver. Vulkan can use AMD, NVIDIA, or Intel
+through a working Vulkan driver. OpenBLAS is a CPU backend. Explicitly
+requesting an unavailable backend fails in CLI; `auto` uses the documented CPU
+fallback.
 
 ## Models
 
@@ -100,6 +114,7 @@ Not defined yet.
 - [Architecture](docs/ARQUITECTURA.md)
 - [Development guide](docs/GUIA_DE_DESARROLLO.md)
 - [Dependencies: own code vs third-party](docs/DEPENDENCIAS.md)
+- [Transcription backends](docs/BACKENDS.md)
 
 ---
 

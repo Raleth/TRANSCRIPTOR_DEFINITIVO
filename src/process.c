@@ -55,6 +55,7 @@ int
 process_run_batch (const char *const *files, int n_files,
                    const char *output_dir,
                    const char *model_path,
+                   TranscribeBackend backend,
                    const char *language,
                    const FormatWriter *writer,
                    ProcessProgressCb progress,
@@ -79,7 +80,8 @@ process_run_batch (const char *const *files, int n_files,
 
     /* Cargar el modelo de whisper una sola vez para todo el lote. */
     GError *err = NULL;
-    WhisperSession *session = transcribe_session_open (model_path, &err);
+    TranscribeBackend effective_backend = backend_resolve (backend);
+    WhisperSession *session = transcribe_session_open (model_path, effective_backend, &err);
 
     if (session == NULL) {
         if (report != NULL && n_files > 0) {

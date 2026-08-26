@@ -6,6 +6,7 @@
 
 /* módulos del proyecto */
 #include "formats.h"
+#include "backend.h"
 
 G_BEGIN_DECLS
 
@@ -31,7 +32,9 @@ typedef void (*TranscribeProgressCb) (int percent, gpointer user_data);
 /*
  * Carga el modelo de whisper. Devuelve NULL y llena `error` si falla.
  */
-WhisperSession *transcribe_session_open (const char *model_path, GError **error);
+WhisperSession *transcribe_session_open (const char *model_path,
+                                          TranscribeBackend backend,
+                                          GError **error);
 
 /*
  * Transcribe `wav_path` (WAV PCM16, 16 kHz) y escribe la transcripción en

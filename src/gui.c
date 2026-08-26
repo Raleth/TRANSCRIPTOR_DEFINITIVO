@@ -16,6 +16,7 @@
 #include "i18n.h"
 #include "models.h"
 #include "transcribe.h"
+#include "backend.h"
 
 /* dependencias (GLib / libc) */
 #include <stdarg.h>
@@ -45,6 +46,9 @@ typedef struct {
     GtkWidget      *entry_pref_output;
     GtkWidget      *combo_pref_lang;
     GtkWidget      *combo_pref_format;
+    GtkWidget      *pref_backend_box;
+    GtkWidget      *pref_backend_status;
+    GtkWidget      *pref_backend_radio[5];
     GtkWidget      *row_pref_custom;      /* fila del modelo personalizado */
     GtkWidget      *combo_pref_model_mode; /* personalizado / sencillo */
     GtkWidget      *row_pref_easy;         /* panel del modo sencillo */
@@ -96,6 +100,10 @@ static void     on_pref_ui_lang_changed  (GObject *gobject, GParamSpec *pspec,
                                           gpointer user_data);
 static void     on_pref_mode_changed     (GObject *gobject, GParamSpec *pspec,
                                           gpointer user_data);
+static void     refresh_backend_controls (AppState *st);
+static void     on_backend_toggled       (GtkCheckButton *button,
+                                          gpointer user_data);
+static void     schedule_config_save     (AppState *st);
 static guint    ui_lang_code_index      (AppState *st, const char *code,
                                           guint fallback);
 
@@ -323,6 +331,7 @@ apply_translations (AppState *st)
     }
 
     update_easy_model_status (st);
+    refresh_backend_controls (st);
 
     /* Dirección del texto según el idioma (RTL: árabe, hebreo, ...). */
     gtk_widget_set_default_direction (i18n_is_rtl ()
@@ -880,6 +889,7 @@ on_process (GtkButton *button, gpointer user_data)
         .model_path = (char *) model,
         .language   = (char *) lang,
         .format_id  = (char *) fmt,
+        .backend_id = (char *) config_get_transcription_backend (),
     };
 
     gtk_widget_set_sensitive (st->btn_process, FALSE);
@@ -890,6 +900,10 @@ on_process (GtkButton *button, gpointer user_data)
     log_line (st, "Carpeta de salida: %s", out_dir);
     log_line (st, "Modelo whisper    : %s", model);
     log_line (st, "Idioma / Formato  : %s / %s", lang, fmt);
+    log_line (st, "Backend solicitado : %s", config_get_transcription_backend ());
+    log_line (st, "Backend efectivo   : %s",
+              backend_to_string (backend_resolve (backend_from_string (
+                  config_get_transcription_backend ()))));
     log_line (st, "Archivos en cola  : %d", job.n_files);
 
     update_status (st, t_ ("Procesando…"));
@@ -1111,6 +1125,135 @@ update_easy_model_status (AppState *st)
     gtk_widget_set_sensitive (st->btn_pref_download,
                               models_first_missing () != NULL
                                   && !controller_is_running ());
+}
+
+static const TranscribeBackend k_backend_ids[] = {
+    TRANSCRIBE_BACKEND_AUTO,
+    TRANSCRIBE_BACKEND_CPU,
+    TRANSCRIBE_BACKEND_OPENBLAS,
+    TRANSCRIBE_BACKEND_CUDA,
+    TRANSCRIBE_BACKEND_VULKAN,
+};
+
+static const char *
+backend_label (TranscribeBackend backend)
+{
+    switch (backend) {
+    case TRANSCRIBE_BACKEND_AUTO:     return "Automático";
+    case TRANSCRIBE_BACKEND_CPU:      return "CPU normal";
+    case TRANSCRIBE_BACKEND_OPENBLAS: return "CPU + OpenBLAS";
+    case TRANSCRIBE_BACKEND_CUDA:     return "NVIDIA GPU (CUDA)";
+    case TRANSCRIBE_BACKEND_VULKAN:   return "GPU (Vulkan)";
+    }
+    return "Automático";
+}
+
+static void
+set_backend_selection (AppState *st, TranscribeBackend backend)
+{
+    for (guint i = 0; i < G_N_ELEMENTS (k_backend_ids); i++) {
+        if (st->pref_backend_radio[i] != NULL && k_backend_ids[i] == backend)
+            gtk_check_button_set_active (GTK_CHECK_BUTTON (st->pref_backend_radio[i]), TRUE);
+    }
+}
+
+static void
+refresh_one_backend_group (GtkWidget **radios, GtkWidget *status_label)
+{
+    TranscribeBackend selected = backend_from_string (
+        config_get_transcription_backend ());
+    if (selected == TRANSCRIBE_BACKEND_AUTO ||
+        !backend_is_available (selected))
+        selected = TRANSCRIBE_BACKEND_AUTO;
+
+    for (guint i = 0; i < G_N_ELEMENTS (k_backend_ids); i++) {
+        TranscribeBackend id = k_backend_ids[i];
+        GtkWidget *radio = radios[i];
+        if (radio == NULL)
+            continue;
+
+        gboolean enabled = id == TRANSCRIBE_BACKEND_AUTO ||
+                           backend_is_available (id);
+        gtk_widget_set_sensitive (radio, enabled);
+        gtk_widget_set_tooltip_text (
+            radio,
+            id == TRANSCRIBE_BACKEND_AUTO || enabled
+                ? backend_description (id)
+                : backend_unavailable_reason (id));
+        if (id == selected)
+            gtk_check_button_set_active (GTK_CHECK_BUTTON (radio), TRUE);
+    }
+
+    if (status_label != NULL) {
+        TranscribeBackend effective = backend_resolve (selected);
+        gchar *text = g_strdup_printf ("%s: %s",
+                                       t_ ("Backend efectivo"),
+                                       backend_label (effective));
+        gtk_label_set_text (GTK_LABEL (status_label), text);
+        g_free (text);
+    }
+}
+
+static void
+refresh_backend_controls (AppState *st)
+{
+    refresh_one_backend_group (st->pref_backend_radio, st->pref_backend_status);
+}
+
+static GtkWidget *
+build_backend_group (AppState *st, GtkWidget **radios, GtkWidget **status_out)
+{
+    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+    GtkWidget *first = NULL;
+    TranscribeBackend selected = backend_from_string (
+        config_get_transcription_backend ());
+
+    for (guint i = 0; i < G_N_ELEMENTS (k_backend_ids); i++) {
+        TranscribeBackend id = k_backend_ids[i];
+        GtkWidget *radio = gtk_check_button_new_with_label (t_ (backend_label (id)));
+        if (first == NULL)
+            first = radio;
+        else
+            gtk_check_button_set_group (GTK_CHECK_BUTTON (radio),
+                                        GTK_CHECK_BUTTON (first));
+
+        radios[i] = radio;
+        i18n_bind (st, radio, I18N_KIND_BUTTON, backend_label (id));
+        gtk_widget_set_tooltip_text (radio, backend_description (id));
+        g_signal_connect (radio, "toggled", G_CALLBACK (on_backend_toggled), st);
+        if (id == selected)
+            gtk_check_button_set_active (GTK_CHECK_BUTTON (radio), TRUE);
+        gtk_box_append (GTK_BOX (box), radio);
+    }
+
+    GtkWidget *status = gtk_label_new ("");
+    gtk_label_set_xalign (GTK_LABEL (status), 0.0f);
+    gtk_label_set_wrap (GTK_LABEL (status), TRUE);
+    gtk_widget_set_margin_start (status, 24);
+    gtk_box_append (GTK_BOX (box), status);
+    if (status_out != NULL)
+        *status_out = status;
+
+    return box;
+}
+
+static void
+on_backend_toggled (GtkCheckButton *button, gpointer user_data)
+{
+    AppState *st = user_data;
+    if (!gtk_check_button_get_active (button))
+        return;
+
+    for (guint i = 0; i < G_N_ELEMENTS (k_backend_ids); i++) {
+        if (st->pref_backend_radio[i] == GTK_WIDGET (button)) {
+            TranscribeBackend id = k_backend_ids[i];
+            config_set_transcription_backend (backend_to_string (id));
+            set_backend_selection (st, id);
+            refresh_backend_controls (st);
+            schedule_config_save (st);
+            return;
+        }
+    }
 }
 
 /* Modo de modelo: ids internos "custom"/"easy" con etiquetas en español. */
@@ -1335,6 +1478,18 @@ build_preferences_tab (AppState *st, GtkNotebook *notebook)
     gtk_box_append (GTK_BOX (row_fmt), label_fmt_pref);
     gtk_box_append (GTK_BOX (row_fmt), st->combo_pref_format);
     gtk_box_append (GTK_BOX (pref), row_fmt);
+
+    /* Backend de transcripción. Los radios inaccesibles se desactivan según
+     * la compilación y el hardware/runtime detectados por backend.c. */
+    GtkWidget *row_backend = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *label_backend = gtk_label_new ("Backend de transcripción:");
+    i18n_bind (st, label_backend, I18N_KIND_LABEL, "Backend de transcripción:");
+    gtk_label_set_xalign (GTK_LABEL (label_backend), 0.0f);
+    gtk_box_append (GTK_BOX (row_backend), label_backend);
+    st->pref_backend_box = build_backend_group (st, st->pref_backend_radio,
+                                                &st->pref_backend_status);
+    gtk_box_append (GTK_BOX (row_backend), st->pref_backend_box);
+    gtk_box_append (GTK_BOX (pref), row_backend);
 
     /* Idioma de la interfaz (cambio en caliente) */
     GtkWidget *row_ui_lang = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);

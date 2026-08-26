@@ -21,6 +21,7 @@ static gchar *cfg_whisper_model  = NULL;
 static gchar *cfg_output_dir     = NULL;
 static gchar *cfg_transcript_lang = NULL;
 static gchar *cfg_transcript_format = NULL;
+static gchar *cfg_transcription_backend = NULL;
 static gchar *cfg_model_mode = NULL;
 static gchar *cfg_easy_model = NULL;
 static gchar *cfg_ui_language = NULL;
@@ -55,6 +56,7 @@ config_ensure (void)
     cfg_output_dir      = g_key_file_get_string (keyfile, CONFIG_GROUP, "output-dir", NULL);
     cfg_transcript_lang = g_key_file_get_string (keyfile, CONFIG_GROUP, "transcript-lang", NULL);
     cfg_transcript_format = g_key_file_get_string (keyfile, CONFIG_GROUP, "transcript-format", NULL);
+    cfg_transcription_backend = g_key_file_get_string (keyfile, CONFIG_GROUP, "transcription-backend", NULL);
     cfg_model_mode  = g_key_file_get_string (keyfile, CONFIG_GROUP, "model-mode", NULL);
     cfg_easy_model  = g_key_file_get_string (keyfile, CONFIG_GROUP, "easy-model", NULL);
     cfg_ui_language = g_key_file_get_string (keyfile, CONFIG_GROUP, "ui-language", NULL);
@@ -160,6 +162,17 @@ config_get_transcript_format (void)
                ? cfg_transcript_format : "docx";
 }
 
+const char *
+config_get_transcription_backend (void)
+{
+    const char *env = g_getenv ("TRANSCRIBE_BACKEND");
+    if (env != NULL && *env != '\0')
+        return env;
+    config_ensure ();
+    return (cfg_transcription_backend != NULL && *cfg_transcription_backend != '\0')
+               ? cfg_transcription_backend : "auto";
+}
+
 /* --- setters --- */
 
 void
@@ -196,6 +209,17 @@ config_set_transcript_format (const char *value)
     g_free (cfg_transcript_format);
     cfg_transcript_format = g_strdup (value != NULL ? value : "");
     g_key_file_set_string (keyfile, CONFIG_GROUP, "transcript-format", cfg_transcript_format);
+}
+
+void
+config_set_transcription_backend (const char *value)
+{
+    config_ensure ();
+    g_free (cfg_transcription_backend);
+    cfg_transcription_backend = g_strdup ((value != NULL && *value != '\0')
+                                              ? value : "auto");
+    g_key_file_set_string (keyfile, CONFIG_GROUP, "transcription-backend",
+                           cfg_transcription_backend);
 }
 
 const char *

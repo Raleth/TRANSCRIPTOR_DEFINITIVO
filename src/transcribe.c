@@ -164,7 +164,8 @@ read_wav_mono (const char *path, float **samples_out, int *n_out, GError **error
  * ------------------------------------------------------------------------- */
 
 WhisperSession *
-transcribe_session_open (const char *model_path, GError **error)
+transcribe_session_open (const char *model_path, TranscribeBackend backend,
+                         GError **error)
 {
     if (model_path == NULL || *model_path == '\0') {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
@@ -172,7 +173,18 @@ transcribe_session_open (const char *model_path, GError **error)
         return NULL;
     }
 
+    if (!backend_is_available (backend)) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "El backend %s no está disponible: %s",
+                     backend_to_string (backend),
+                     backend_unavailable_reason (backend));
+        return NULL;
+    }
+
     struct whisper_context_params cparams = whisper_context_default_params ();
+    cparams.use_gpu = (backend == TRANSCRIBE_BACKEND_CUDA ||
+                       backend == TRANSCRIBE_BACKEND_VULKAN);
+    cparams.gpu_device = 0;
     struct whisper_context *ctx =
         whisper_init_from_file_with_params (model_path, cparams);
 

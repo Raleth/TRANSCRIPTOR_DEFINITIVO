@@ -1,0 +1,25 @@
+# Repository Instructions
+
+## Build and Verify
+
+- This is a single C17/C++17 CMake project; Linux is the reference platform. Clone vcpkg into `./vcpkg` before configuring: `git clone https://github.com/microsoft/vcpkg.git vcpkg`.
+- Use the checked-in preset sequence from the repository root: `cmake --preset linux`, then `cmake --build --preset linux`. The first configure builds the manifest dependencies and may be slow.
+- The Linux binary is `build/linux/transcriptor`. Run the GUI with no arguments; pass files or a folder for headless batch CLI mode. `--list-backends` reports actual backend availability.
+- Run tests after building with `ctest --test-dir build/linux`; this runs `i18n_layout` and `backend_test`. The OpenBLAS test skips when that backend is unavailable, and the i18n test does not need a display.
+- `scripts/check-i18n.sh` requires `msgfmt`; it validates `.po` syntax, catalog keys, and format placeholders. `scripts/build-mo.sh` is also run by every CMake build and regenerates ignored `locale/` files.
+- There is no repository-configured lint, formatter, CI workflow, or separate typecheck; use the CMake build, CTest, and i18n check for focused verification.
+
+## Structure and Runtime
+
+- `src/main.c` dispatches GUI versus CLI. Both paths share `process.c`: ffmpeg converts each input to temporary mono 16 kHz PCM16 WAV, whisper.cpp transcribes it, and `fmt_*.c` writes the selected output.
+- `gui.c` must not perform the heavy pipeline directly. `controller.c` runs work in a `GThread` and publishes events with `g_idle_add`; only the GUI/main-loop callback should update widgets.
+- `cleanup.c` owns temporary WAV cleanup. Signal handlers may use only async-signal-safe operations (`unlink`, `rmdir`, `_exit`); do not call GLib, allocate, or log from them.
+- GTK from vcpkg is built with X11 only, so `main.c` deliberately forces `GDK_BACKEND=x11`; do not remove or bypass this without rebuilding GTK with Wayland support.
+- `config.c` resolves environment variables before `$XDG_CONFIG_HOME/anatrans/config.ini`, then defaults. Easy mode is the default and stores downloaded models under the GLib user-data directory (`anatrans/models`).
+
+## Change Conventions
+
+- Keep project code in C17 with four-space indentation, `static` for file-private functions, GLib allocation/error APIs, and `GError **` for fallible APIs. Follow the existing Spanish comments and `[PROYECTO]`/`[DEPENDENCIA]` markers.
+- Adding an output format requires a `src/fmt_<name>.c` writer, registration in `src/formats.c`, and an entry in `CMakeLists.txt`.
+- GUI strings use gettext: dynamic strings go through `i18n_t`/`t_`, static widget text is registered with `i18n_bind`; keep Spanish `msgid` values stable and update both `po/es.po` and other catalogs when strings change.
+- Model downloads use `scripts/download-ggml-model.sh <model> [models_path]` and need `sh` plus `curl`, `wget`, or `wget2`. Do not commit generated `build/`, `locale/`, `vcpkg/`, `vcpkg_installed/`, or `compile_commands.json` artifacts.

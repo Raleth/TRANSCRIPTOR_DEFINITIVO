@@ -9,7 +9,7 @@ entrada (audio/video)
       │  ffmpeg        (conversión)
       ▼
 WAV PCM16 mono 16 kHz   (carpeta temporal, se borra al terminar)
-      │  whisper.cpp   (transcripción)
+      │  whisper.cpp + backend seleccionado (transcripción)
       ▼
 TranscriptDocument      (segmentos: texto + tiempos)
       │  FormatWriter  (txt / markdown / latex / docx / pdf)
@@ -62,6 +62,7 @@ reúne los archivos de entrada y quién muestra el resultado.
 | `config.c` | Preferencias: env > `config.ini` > valor por defecto | casi todos |
 | `audio.c` | Conversión a WAV con ffmpeg | `process.c` |
 | `transcribe.c` | Carga el modelo whisper y transcribe un WAV | `process.c` |
+| `backend.c` | Detectar y seleccionar CPU/OpenBLAS/CUDA/Vulkan | `main.c`, `gui.c`, `process.c`, `transcribe.c` |
 | `formats.c` | Registro de formatos y escritura de archivos | todos |
 | `fmt_*.c` | Un escritor de formato cada uno | `formats.c` |
 | `models.c` | Catálogo de modelos del modo sencillo + descarga | `gui.c`, `controller.c`, `config.c` |
@@ -89,6 +90,12 @@ reúne los archivos de entrada y quién muestra el resultado.
 La GUI guarda con *debounce*: al cambiar una preferencia se programa un
 `g_timeout_add` (400 ms) que llama a `config_save()` si no se vuelve a
 cambiar. No hay botón "Guardar".
+
+La preferencia `transcription-backend` acepta `auto`, `cpu`, `openblas`,
+`cuda` y `vulkan`. `backend.c` separa soporte compilado de disponibilidad en
+runtime: CUDA exige una GPU NVIDIA; Vulkan puede funcionar con AMD, NVIDIA o
+Intel. Los backends inaccesibles se desactivan en la GUI. En modo automático la
+prioridad es CUDA → Vulkan → OpenBLAS → CPU.
 
 ## Concurrencia
 

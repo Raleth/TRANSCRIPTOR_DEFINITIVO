@@ -13,6 +13,10 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 | **GLib** | Biblioteca base de C de GNOME: tipos, `GError`, contenedores, main loop, procesos (`g_spawn`), rutas | Prácticamente todo el proyecto | Todos los `src/*` | vcpkg (viene con GTK) |
 | **GTK 4** | Toolkit de interfaz gráfica | Ventanas, widgets, diálogos de la GUI | `gui.c`, `gui.h`, `main.c` | vcpkg (port `gtk`) |
 | **whisper.cpp** | Implementación en C/C++ del modelo Whisper (OpenAI) | Transcripción de audio a texto | `transcribe.c`, `transcribe.h` | vcpkg (port `whisper-cpp`) |
+| **ggml CPU** | Backend CPU de ggml | Transcripción por CPU normal | `backend.c`, `transcribe.c` | transitiva de `whisper-cpp` |
+| **OpenBLAS/BLAS** | Operaciones lineales aceleradas en CPU | Backend `openblas` opcional | `backend.c` | feature `ggml[blas]` |
+| **CUDA/cuBLAS** | Runtime y librerías NVIDIA | Backend `cuda` opcional | `backend.c`, `transcribe.c` | feature `whisper-cpp[cuda]` |
+| **Vulkan** | API y driver multiplataforma de GPU | Backend `vulkan` opcional | `backend.c`, `transcribe.c` | feature `whisper-cpp[vulkan]` |
 | **llama.cpp** | Infraestructura de modelos LLM en C/C++ | **No se usa en el código fuente** | — | vcpkg (port `llama-cpp`) |
 | **libzip** | Biblioteca para crear/leer archivos ZIP | Generar documentos DOCX | `fmt_docx.c` | vcpkg (port `libzip`) |
 | **cairo + Pango** | Dibujo 2D y renderizado de texto UTF-8 | Generar PDF | `fmt_pdf.c` | llegan con GTK |

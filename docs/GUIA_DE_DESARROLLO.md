@@ -29,7 +29,8 @@ Más detalles (requisitos, Windows) en el `README.md`.
 | `batch.c` | Escaneo/filtrado de archivos de audio/video |
 | `config.c` | Preferencias (env > config.ini > default) |
 | `audio.c` | Conversión a WAV con ffmpeg |
-| `transcribe.c` | Transcripción con whisper.cpp |
+| `transcribe.c` | Transcripción con whisper.cpp y backend elegido |
+| `backend.c` | Detección y selección de CPU/OpenBLAS/CUDA/Vulkan |
 | `process.c` | El lote: convierte + transcribe + escribe |
 | `controller.c` | Motor asíncrono (hilo) que llama a process |
 | `formats.c` | Registro de formatos de salida |
@@ -121,6 +122,9 @@ Reglas al añadir/mover textos de la GUI:
 - `g_print`/`g_printerr` salen por consola; en la GUI el log también se imprime.
 - Para problemas de transcripción prueba con el modelo `small` (rápido) y
   `TRANSCRIPT_FORMAT=txt`.
+- Para comprobar la disponibilidad real de aceleradores usa
+  `./build/linux/transcriptor --list-backends`. CUDA exige NVIDIA; Vulkan
+  también puede funcionar con AMD o Intel.
 - `gdb ./build/linux/transcriptor` y `valgrind` funcionan con normalidad.
 
 ## Qué NO tocar sin entenderlo antes

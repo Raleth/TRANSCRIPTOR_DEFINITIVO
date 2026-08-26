@@ -66,6 +66,7 @@ add_executable(transcriptor
     src/gui.c
     src/batch.c
     src/config.c
+    src/backend.c
     src/audio.c
     src/process.c
     src/cleanup.c
@@ -82,6 +83,19 @@ add_executable(transcriptor
 )
 
 target_include_directories(transcriptor PRIVATE src)
+
+# El paquete ggml exporta estas variables según las features de vcpkg usadas
+# para construirlo. Se convierten en macros para que backend.c solo incluya y
+# enlace las APIs realmente disponibles en el binario.
+if(GGML_BLAS)
+    target_compile_definitions(transcriptor PRIVATE GGML_USE_OPENBLAS)
+endif()
+if(GGML_CUDA)
+    target_compile_definitions(transcriptor PRIVATE GGML_USE_CUDA)
+endif()
+if(GGML_VULKAN)
+    target_compile_definitions(transcriptor PRIVATE GGML_USE_VULKAN)
+endif()
 
 # Ruta del binario ffmpeg compilado por vcpkg, para localizarlo en runtime
 # (ver config_get_ffmpeg_bin en src/config.c).
@@ -130,6 +144,17 @@ target_link_libraries(i18n_layout PRIVATE PkgConfig::GTK4)
 target_compile_features(i18n_layout PRIVATE c_std_17)
 add_dependencies(i18n_layout i18n_mo)
 add_test(NAME i18n_layout COMMAND i18n_layout)
+
+# backend_test: verifica la API y la política del backend sin depender de una
+# GPU concreta. La disponibilidad de aceleradores se comprueba dinámicamente.
+add_executable(backend_test
+    tests/backend.c
+    src/backend.c
+)
+target_include_directories(backend_test PRIVATE src)
+target_link_libraries(backend_test PRIVATE PkgConfig::GTK4 whisper)
+target_compile_features(backend_test PRIVATE c_std_17)
+add_test(NAME backend_test COMMAND backend_test)
 
 target_link_libraries(transcriptor
     PRIVATE

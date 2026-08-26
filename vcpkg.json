@@ -1,7 +1,14 @@
 {
   "dependencies": [
     "llama-cpp",
-    "whisper-cpp",
+    {
+      "name": "whisper-cpp",
+      "features": ["vulkan"]
+    },
+    {
+      "name": "ggml",
+      "features": ["blas"]
+    },
     "gtk",
     "libzip",
     {

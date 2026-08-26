@@ -25,6 +25,7 @@ typedef struct {
     char             *model_path;
     char             *language;
     char             *format_id;
+    char             *backend_id;
     char             *download_model_id; /* descarga en curso */
     ControllerEventCb event_cb;
     gpointer          user_data;
@@ -129,6 +130,7 @@ controller_worker (gpointer user_data)
                                 state->n_files,
                                 state->output_dir,
                                 state->model_path,
+                                backend_from_string (state->backend_id),
                                 state->language,
                                 writer,
                                 on_batch_progress,
@@ -237,12 +239,14 @@ controller_finish_locked (void)
     g_free (state->model_path);
     g_free (state->language);
     g_free (state->format_id);
+    g_free (state->backend_id);
     g_clear_pointer (&state->download_model_id, g_free);
     state->files      = NULL;
     state->output_dir = NULL;
     state->model_path = NULL;
     state->language   = NULL;
     state->format_id  = NULL;
+    state->backend_id = NULL;
     state->n_files    = 0;
     state->running    = FALSE;
     state->event_cb   = NULL;
@@ -271,6 +275,7 @@ controller_start (const ControllerJob *job, ControllerEventCb event_cb,
     state->model_path  = g_strdup (job->model_path);
     state->language    = g_strdup ((job->language != NULL) ? job->language : "auto");
     state->format_id   = g_strdup ((job->format_id != NULL) ? job->format_id : "");
+    state->backend_id  = g_strdup ((job->backend_id != NULL) ? job->backend_id : "auto");
     state->event_cb    = event_cb;
     state->user_data   = user_data;
     state->running     = TRUE;

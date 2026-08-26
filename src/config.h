@@ -21,6 +21,7 @@ G_BEGIN_DECLS
  *   FFMPEG_BIN         -> ejecutable de ffmpeg
  *   TRANSCRIPT_LANG    -> idioma ("auto", "es", "en", ...)
  *   TRANSCRIPT_FORMAT  -> id del formato
+ *   TRANSCRIBE_BACKEND -> "auto", "cpu", "openblas", "cuda" o "vulkan"
  *
  * Modo de modelo (preferencia):
  *   model-mode  = "custom" (el usuario elige su .bin) | "easy" (auto-descarga)
@@ -53,6 +54,10 @@ const char *config_get_transcript_lang (void);
 
 /* Formato de transcripción: env > config > "docx". */
 const char *config_get_transcript_format (void);
+
+/* Backend: env > config > "auto". */
+const char *config_get_transcription_backend (void);
+void config_set_transcription_backend (const char *value);
 
 /* Modo de modelo: "custom" o "easy" (config > "custom"). */
 const char *config_get_model_mode (void);

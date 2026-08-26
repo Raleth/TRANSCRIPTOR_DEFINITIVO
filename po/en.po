@@ -178,6 +178,27 @@ msgstr "Queue cleared."
 msgid "No se pudo cambiar el idioma (catálogo no encontrado)."
 msgstr "Could not change the language (catalog not found)."
 
+msgid "Backend de transcripción:"
+msgstr "Transcription backend:"
+
+msgid "Backend efectivo"
+msgstr "Effective backend"
+
+msgid "Automático"
+msgstr "Automatic"
+
+msgid "CPU normal"
+msgstr "Standard CPU"
+
+msgid "CPU + OpenBLAS"
+msgstr "CPU + OpenBLAS"
+
+msgid "NVIDIA GPU (CUDA)"
+msgstr "NVIDIA GPU (CUDA)"
+
+msgid "GPU (Vulkan)"
+msgstr "GPU (Vulkan)"
+
 #: src/gui.c src/models.c
 msgid "Descargado"
 msgstr "Downloaded"

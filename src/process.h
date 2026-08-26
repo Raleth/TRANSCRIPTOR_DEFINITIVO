@@ -6,6 +6,7 @@
 
 /* módulos del proyecto */
 #include "formats.h"
+#include "backend.h"
 
 G_BEGIN_DECLS
 
@@ -50,6 +51,7 @@ typedef void (*ProcessProgressCb) (int files_done, int total_files, int file_per
 int process_run_batch (const char *const *files, int n_files,
                        const char *output_dir,
                        const char *model_path,
+                        TranscribeBackend backend,
                        const char *language,
                        const FormatWriter *writer,
                        ProcessProgressCb progress,

@@ -3,6 +3,7 @@
 
 /* dependencias (GLib) */
 #include <glib.h>
+#include "backend.h"
 
 G_BEGIN_DECLS
 
@@ -24,6 +25,7 @@ typedef struct {
     char  *model_path; /* modelo de whisper */
     char  *language;   /* "auto", "es", "en", ... */
     char  *format_id;  /* id de formato (formats.h) */
+    char  *backend_id; /* cpu/openblas/cuda/vulkan/auto */
 } ControllerJob;
 
 typedef enum {
