@@ -1,0 +1,350 @@
+# German translations for Ana-Trans.
+# Copyright (C) 2026 Ana-Trans
+# This file is distributed under the same license as the Ana-Trans package.
+msgid ""
+msgstr ""
+"Project-Id-Version: transcriptor 0.1.0\n"
+"POT-Creation-Date: 2026-08-13\n"
+"PO-Revision-Date: 2026-08-28\n"
+"Last-Translator: \n"
+"Language-Team: German\n"
+"Language: de\n"
+"X-Display-Name: Deutsch\n"
+"X-Text-Direction: ltr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/gui.c src/models.c
+msgid "Cargando modelo"
+msgstr "Modell laden"
+
+#: src/gui.c src/models.c
+msgid "Convirtiendo"
+msgstr "Konvertieren"
+
+#: src/gui.c src/models.c
+msgid "Transcribiendo"
+msgstr "Transkribieren"
+
+#: src/gui.c src/models.c
+msgid "Listo"
+msgstr "Fertig"
+
+#: src/gui.c src/models.c
+msgid "Sistema (idioma del sistema)"
+msgstr "System (Systemsprache)"
+
+#: src/gui.c src/models.c
+msgid "Español"
+msgstr "Spanisch"
+
+#: src/gui.c src/models.c
+msgid "English"
+msgstr "Englisch"
+
+#: src/gui.c src/models.c
+msgid "Modelo personalizado"
+msgstr "Benutzerdefiniertes Modell"
+
+#: src/gui.c src/models.c
+msgid "Modo sencillo"
+msgstr "Einfacher Modus"
+
+#: src/gui.c src/models.c
+msgid "Los cambios se guardan automáticamente en:"
+msgstr "Änderungen werden automatisch gespeichert in:"
+
+#: src/gui.c src/models.c
+msgid "Listo."
+msgstr "Bereit."
+
+#: src/gui.c src/models.c
+msgid "%u archivo(s) en cola."
+msgstr "%u Datei(en) in Warteschlange."
+
+#: src/gui.c src/models.c
+msgid "Seleccionar carpeta de entrada"
+msgstr "Eingabeordner auswählen"
+
+#: src/gui.c src/models.c
+msgid "Agregar archivos de audio/video"
+msgstr "Audio-/Videodateien hinzufügen"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar carpeta de salida"
+msgstr "Ausgabeordner auswählen"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar modelo de whisper (.bin)"
+msgstr "Whisper-Modell auswählen (.bin)"
+
+#: src/gui.c src/models.c
+msgid "Descargando modelo %s (%d/%d)…"
+msgstr "Modell %s wird heruntergeladen (%d/%d)…"
+
+#: src/gui.c src/models.c
+msgid "Modelo %s listo (%d/%d)."
+msgstr "Modell %s bereit (%d/%d)."
+
+#: src/gui.c src/models.c
+msgid "Cargando modelo…"
+msgstr "Modell wird geladen…"
+
+#: src/gui.c src/models.c
+msgid "%d/%d · %d%% — %s (%s)"
+msgstr "%d/%d · %d%% — %s (%s)"
+
+#: src/gui.c src/models.c
+msgid "Proceso terminado: %d de %d archivo(s) convertidos."
+msgstr "Vorgang abgeschlossen: %d von %d Datei(en) konvertiert."
+
+#: src/gui.c src/models.c
+msgid "Completado"
+msgstr "Abgeschlossen"
+
+#: src/gui.c src/models.c
+msgid "Modelo descargado."
+msgstr "Modell heruntergeladen."
+
+#: src/gui.c src/models.c
+msgid "Descarga de modelos terminada: %d de %d correctos."
+msgstr "Modell-Download abgeschlossen: %d von %d erfolgreich."
+
+#: src/gui.c src/models.c
+msgid "Modelo descargado"
+msgstr "Modell heruntergeladen"
+
+#: src/gui.c src/models.c
+msgid "Error al descargar el modelo."
+msgstr "Fehler beim Herunterladen des Modells."
+
+#: src/gui.c src/models.c
+msgid "Descarga fallida"
+msgstr "Download fehlgeschlagen"
+
+#: src/gui.c src/models.c
+msgid "Modelos del modo sencillo listos."
+msgstr "Modelle des einfachen Modus bereit."
+
+#: src/gui.c src/models.c
+msgid "Modelos listos"
+msgstr "Modelle bereit"
+
+#: src/gui.c src/models.c
+msgid "La descarga terminó con errores (%d de %d modelos)."
+msgstr "Download mit Fehlern beendet (%d von %d Modellen)."
+
+#: src/gui.c src/models.c
+msgid "Descarga con errores"
+msgstr "Download mit Fehlern"
+
+#: src/gui.c src/models.c
+msgid "Procesamiento en curso; espera a que termine."
+msgstr "Verarbeitung läuft; bitte warten."
+
+#: src/gui.c src/models.c
+msgid "Ya hay un procesamiento en curso."
+msgstr "Es läuft bereits eine Verarbeitung."
+
+#: src/gui.c src/models.c
+msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
+msgstr "Keine Dateien in der Warteschlange. Wählen Sie einen Ordner oder fügen Sie Dateien hinzu."
+
+#: src/gui.c src/models.c
+msgid "Indica una carpeta de salida primero."
+msgstr "Geben Sie zuerst einen Ausgabeordner an."
+
+#: src/gui.c src/models.c
+msgid "El modelo '%s' aún no está descargado (modo sencillo)."
+msgstr "Modell '%s' ist noch nicht heruntergeladen (einfacher Modus)."
+
+#: src/gui.c src/models.c
+msgid "Selecciona el modelo de whisper (.bin) o define WHISPER_MODEL."
+msgstr "Wählen Sie das Whisper-Modell (.bin) oder setzen Sie WHISPER_MODEL."
+
+#: src/gui.c src/models.c
+msgid "Procesando…"
+msgstr "Verarbeitung…"
+
+#: src/gui.c src/models.c
+msgid "No se pudo iniciar el procesamiento."
+msgstr "Verarbeitung konnte nicht gestartet werden."
+
+#: src/gui.c src/models.c
+msgid "Lista vaciada."
+msgstr "Warteschlange geleert."
+
+#: src/gui.c src/models.c
+msgid "No se pudo cambiar el idioma (catálogo no encontrado)."
+msgstr "Sprache konnte nicht geändert werden (Katalog nicht gefunden)."
+
+msgid "Backend de transcripción:"
+msgstr "Transkriptions-Backend:"
+
+msgid "Backend efectivo"
+msgstr "Effektives Backend"
+
+msgid "Automático"
+msgstr "Automatisch"
+
+msgid "CPU normal"
+msgstr "Standard-CPU"
+
+msgid "CPU + OpenBLAS"
+msgstr "CPU + OpenBLAS"
+
+msgid "NVIDIA GPU (CUDA)"
+msgstr "NVIDIA GPU (CUDA)"
+
+msgid "GPU (Vulkan)"
+msgstr "GPU (Vulkan)"
+
+#: src/gui.c src/models.c
+msgid "Descargado"
+msgstr "Heruntergeladen"
+
+#: src/gui.c src/models.c
+msgid "Pendiente de descarga"
+msgstr "Nicht heruntergeladen"
+
+#: src/gui.c src/models.c
+msgid "Descargado ✓"
+msgstr "Heruntergeladen ✓"
+
+#: src/gui.c src/models.c
+msgid "Ya hay una tarea en curso; espera a que termine."
+msgstr "Es läuft bereits eine Aufgabe; bitte warten."
+
+#: src/gui.c src/models.c
+msgid "Descargando modelos del modo sencillo…"
+msgstr "Modelle des einfachen Modus werden heruntergeladen…"
+
+#: src/gui.c src/models.c
+msgid "No se pudo iniciar la descarga."
+msgstr "Download konnte nicht gestartet werden."
+
+#: src/gui.c src/models.c
+msgid "Modo de modelo:"
+msgstr "Modellmodus:"
+
+#: src/gui.c src/models.c
+msgid "Ruta del modelo .bin preferido"
+msgstr "Bevorzugter .bin-Modellpfad"
+
+#: src/gui.c src/models.c
+msgid "Modelo personalizado:"
+msgstr "Benutzerdefiniertes Modell:"
+
+#: src/gui.c src/models.c
+msgid "Modelos del modo sencillo:"
+msgstr "Modelle des einfachen Modus:"
+
+#: src/gui.c src/models.c
+msgid "Descargar modelos"
+msgstr "Modelle herunterladen"
+
+#: src/gui.c src/models.c
+msgid "Carpeta donde guardar las transcripciones"
+msgstr "Ordner zum Speichern der Transkripte"
+
+#: src/gui.c src/models.c
+msgid "Carpeta de salida:"
+msgstr "Ausgabeordner:"
+
+#: src/gui.c src/models.c
+msgid "Idioma por defecto:"
+msgstr "Standardsprache:"
+
+#: src/gui.c src/models.c
+msgid "Formato por defecto:"
+msgstr "Standardformat:"
+
+#: src/gui.c src/models.c
+msgid "Idioma de la interfaz:"
+msgstr "Sprache der Benutzeroberfläche:"
+
+#: src/gui.c src/models.c
+msgid "Preferencias"
+msgstr "Einstellungen"
+
+#: src/gui.c src/models.c
+msgid "Transcripción"
+msgstr "Transkription"
+
+#: src/gui.c src/models.c
+msgid "Carpeta o archivos a procesar"
+msgstr "Zu verarbeitender Ordner oder Dateien"
+
+#: src/gui.c src/models.c
+msgid "Carpeta…"
+msgstr "Ordner…"
+
+#: src/gui.c src/models.c
+msgid "Archivos…"
+msgstr "Dateien…"
+
+#: src/gui.c src/models.c
+msgid "Entrada:"
+msgstr "Eingabe:"
+
+#: src/gui.c src/models.c
+msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
+msgstr "Keine Dateien. Wählen Sie einen Ordner oder fügen Sie Dateien hinzu."
+
+#: src/gui.c src/models.c
+msgid "Salida:"
+msgstr "Ausgabe:"
+
+#: src/gui.c src/models.c
+msgid "Selecciona el modelo .bin (o define WHISPER_MODEL)"
+msgstr "Wählen Sie das .bin-Modell (oder setzen Sie WHISPER_MODEL)"
+
+#: src/gui.c src/models.c
+msgid "Modelo whisper:"
+msgstr "Whisper-Modell:"
+
+#: src/gui.c src/models.c
+msgid "Modelo (modo sencillo):"
+msgstr "Modell (einfacher Modus):"
+
+#: src/gui.c src/models.c
+msgid "Idioma:"
+msgstr "Sprache:"
+
+#: src/gui.c src/models.c
+msgid "Formato:"
+msgstr "Format:"
+
+#: src/gui.c src/models.c
+msgid "Limpiar lista"
+msgstr "Warteschlange leeren"
+
+#: src/gui.c src/models.c
+msgid "Procesar"
+msgstr "Verarbeiten"
+
+#: src/gui.c src/models.c
+msgid "Preciso"
+msgstr "Präzise"
+
+#: src/gui.c src/models.c
+msgid "Equilibrado"
+msgstr "Ausgewogen"
+
+#: src/gui.c src/models.c
+msgid "Rápido"
+msgstr "Schnell"
+
+#: src/gui.c src/models.c
+msgid "Máxima fidelidad del habla; más lento y ocupa ~1.6 GB."
+msgstr "Maximale Sprachtreue; langsamer und benötigt ~1,6 GB."
+
+#: src/gui.c src/models.c
+msgid "Buen balance entre calidad y velocidad; ~1.5 GB."
+msgstr "Gutes Gleichgewicht zwischen Qualität und Geschwindigkeit; ~1,5 GB."
+
+#: src/gui.c src/models.c
+msgid "El más veloz y ligero; algo menos preciso; ~0.5 GB."
+msgstr "Am schnellsten und leichtesten; etwas weniger präzise; ~0,5 GB."
