@@ -1,0 +1,350 @@
+# Japanese translations for Ana-Trans.
+# Copyright (C) 2026 Ana-Trans
+# This file is distributed under the same license as the Ana-Trans package.
+msgid ""
+msgstr ""
+"Project-Id-Version: transcriptor 0.1.0\n"
+"POT-Creation-Date: 2026-08-13\n"
+"PO-Revision-Date: 2026-08-28\n"
+"Last-Translator: \n"
+"Language-Team: Japanese\n"
+"Language: ja\n"
+"X-Display-Name: 日本語\n"
+"X-Text-Direction: ltr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/gui.c src/models.c
+msgid "Cargando modelo"
+msgstr "モデルを読み込み中"
+
+#: src/gui.c src/models.c
+msgid "Convirtiendo"
+msgstr "変換中"
+
+#: src/gui.c src/models.c
+msgid "Transcribiendo"
+msgstr "文字起こし中"
+
+#: src/gui.c src/models.c
+msgid "Listo"
+msgstr "完了"
+
+#: src/gui.c src/models.c
+msgid "Sistema (idioma del sistema)"
+msgstr "システム（システム言語）"
+
+#: src/gui.c src/models.c
+msgid "Español"
+msgstr "スペイン語"
+
+#: src/gui.c src/models.c
+msgid "English"
+msgstr "英語"
+
+#: src/gui.c src/models.c
+msgid "Modelo personalizado"
+msgstr "カスタムモデル"
+
+#: src/gui.c src/models.c
+msgid "Modo sencillo"
+msgstr "シンプルモード"
+
+#: src/gui.c src/models.c
+msgid "Los cambios se guardan automáticamente en:"
+msgstr "変更は自動的に保存されます："
+
+#: src/gui.c src/models.c
+msgid "Listo."
+msgstr "準備完了。"
+
+#: src/gui.c src/models.c
+msgid "%u archivo(s) en cola."
+msgstr "%u件のファイルがキューにあります。"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar carpeta de entrada"
+msgstr "入力フォルダを選択"
+
+#: src/gui.c src/models.c
+msgid "Agregar archivos de audio/video"
+msgstr "音声/動画ファイルを追加"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar carpeta de salida"
+msgstr "出力フォルダを選択"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar modelo de whisper (.bin)"
+msgstr "Whisperモデルを選択 (.bin)"
+
+#: src/gui.c src/models.c
+msgid "Descargando modelo %s (%d/%d)…"
+msgstr "モデル %s をダウンロード中 (%d/%d)…"
+
+#: src/gui.c src/models.c
+msgid "Modelo %s listo (%d/%d)."
+msgstr "モデル %s の準備ができました (%d/%d)。"
+
+#: src/gui.c src/models.c
+msgid "Cargando modelo…"
+msgstr "モデルを読み込み中…"
+
+#: src/gui.c src/models.c
+msgid "%d/%d · %d%% — %s (%s)"
+msgstr "%d/%d · %d%% — %s (%s)"
+
+#: src/gui.c src/models.c
+msgid "Proceso terminado: %d de %d archivo(s) convertidos."
+msgstr "処理が完了しました：%d/%d件のファイルを変換しました。"
+
+#: src/gui.c src/models.c
+msgid "Completado"
+msgstr "完了"
+
+#: src/gui.c src/models.c
+msgid "Modelo descargado."
+msgstr "モデルをダウンロードしました。"
+
+#: src/gui.c src/models.c
+msgid "Descarga de modelos terminada: %d de %d correctos."
+msgstr "モデルのダウンロードが完了しました：%d/%d件成功。"
+
+#: src/gui.c src/models.c
+msgid "Modelo descargado"
+msgstr "モデルをダウンロード済み"
+
+#: src/gui.c src/models.c
+msgid "Error al descargar el modelo."
+msgstr "モデルのダウンロード中にエラーが発生しました。"
+
+#: src/gui.c src/models.c
+msgid "Descarga fallida"
+msgstr "ダウンロードに失敗しました"
+
+#: src/gui.c src/models.c
+msgid "Modelos del modo sencillo listos."
+msgstr "シンプルモードのモデル準備完了。"
+
+#: src/gui.c src/models.c
+msgid "Modelos listos"
+msgstr "モデル準備完了"
+
+#: src/gui.c src/models.c
+msgid "La descarga terminó con errores (%d de %d modelos)."
+msgstr "ダウンロードはエラーで終了しました（%d/%dモデル）。"
+
+#: src/gui.c src/models.c
+msgid "Descarga con errores"
+msgstr "エラーありでダウンロード"
+
+#: src/gui.c src/models.c
+msgid "Procesamiento en curso; espera a que termine."
+msgstr "処理中です。しばらくお待ちください。"
+
+#: src/gui.c src/models.c
+msgid "Ya hay un procesamiento en curso."
+msgstr "既に処理が実行中です。"
+
+#: src/gui.c src/models.c
+msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
+msgstr "キューにファイルがありません。フォルダを選択するかファイルを追加してください。"
+
+#: src/gui.c src/models.c
+msgid "Indica una carpeta de salida primero."
+msgstr "まず出力フォルダを指定してください。"
+
+#: src/gui.c src/models.c
+msgid "El modelo '%s' aún no está descargado (modo sencillo)."
+msgstr "モデル '%s' はまだダウンロードされていません（シンプルモード）。"
+
+#: src/gui.c src/models.c
+msgid "Selecciona el modelo de whisper (.bin) o define WHISPER_MODEL."
+msgstr "Whisperモデル（.bin）を選択するか、WHISPER_MODELを設定してください。"
+
+#: src/gui.c src/models.c
+msgid "Procesando…"
+msgstr "処理中…"
+
+#: src/gui.c src/models.c
+msgid "No se pudo iniciar el procesamiento."
+msgstr "処理を開始できませんでした。"
+
+#: src/gui.c src/models.c
+msgid "Lista vaciada."
+msgstr "リストをクリアしました。"
+
+#: src/gui.c src/models.c
+msgid "No se pudo cambiar el idioma (catálogo no encontrado)."
+msgstr "言語を変更できませんでした（カタログが見つかりません）。"
+
+msgid "Backend de transcripción:"
+msgstr "文字起こしバックエンド："
+
+msgid "Backend efectivo"
+msgstr "有効なバックエンド"
+
+msgid "Automático"
+msgstr "自動"
+
+msgid "CPU normal"
+msgstr "標準CPU"
+
+msgid "CPU + OpenBLAS"
+msgstr "CPU + OpenBLAS"
+
+msgid "NVIDIA GPU (CUDA)"
+msgstr "NVIDIA GPU (CUDA)"
+
+msgid "GPU (Vulkan)"
+msgstr "GPU (Vulkan)"
+
+#: src/gui.c src/models.c
+msgid "Descargado"
+msgstr "ダウンロード済み"
+
+#: src/gui.c src/models.c
+msgid "Pendiente de descarga"
+msgstr "未ダウンロード"
+
+#: src/gui.c src/models.c
+msgid "Descargado ✓"
+msgstr "ダウンロード済み ✓"
+
+#: src/gui.c src/models.c
+msgid "Ya hay una tarea en curso; espera a que termine."
+msgstr "既にタスクが実行中です。しばらくお待ちください。"
+
+#: src/gui.c src/models.c
+msgid "Descargando modelos del modo sencillo…"
+msgstr "シンプルモードのモデルをダウンロード中…"
+
+#: src/gui.c src/models.c
+msgid "No se pudo iniciar la descarga."
+msgstr "ダウンロードを開始できませんでした。"
+
+#: src/gui.c src/models.c
+msgid "Modo de modelo:"
+msgstr "モデルモード："
+
+#: src/gui.c src/models.c
+msgid "Ruta del modelo .bin preferido"
+msgstr "優先 .bin モデルパス"
+
+#: src/gui.c src/models.c
+msgid "Modelo personalizado:"
+msgstr "カスタムモデル："
+
+#: src/gui.c src/models.c
+msgid "Modelos del modo sencillo:"
+msgstr "シンプルモードのモデル："
+
+#: src/gui.c src/models.c
+msgid "Descargar modelos"
+msgstr "モデルをダウンロード"
+
+#: src/gui.c src/models.c
+msgid "Carpeta donde guardar las transcripciones"
+msgstr "文字起こしを保存するフォルダ"
+
+#: src/gui.c src/models.c
+msgid "Carpeta de salida:"
+msgstr "出力フォルダ："
+
+#: src/gui.c src/models.c
+msgid "Idioma por defecto:"
+msgstr "デフォルト言語："
+
+#: src/gui.c src/models.c
+msgid "Formato por defecto:"
+msgstr "デフォルト形式："
+
+#: src/gui.c src/models.c
+msgid "Idioma de la interfaz:"
+msgstr "インターフェース言語："
+
+#: src/gui.c src/models.c
+msgid "Preferencias"
+msgstr "設定"
+
+#: src/gui.c src/models.c
+msgid "Transcripción"
+msgstr "文字起こし"
+
+#: src/gui.c src/models.c
+msgid "Carpeta o archivos a procesar"
+msgstr "処理するフォルダまたはファイル"
+
+#: src/gui.c src/models.c
+msgid "Carpeta…"
+msgstr "フォルダ…"
+
+#: src/gui.c src/models.c
+msgid "Archivos…"
+msgstr "ファイル…"
+
+#: src/gui.c src/models.c
+msgid "Entrada:"
+msgstr "入力："
+
+#: src/gui.c src/models.c
+msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
+msgstr "ファイルがありません。フォルダを選択するかファイルを追加してください。"
+
+#: src/gui.c src/models.c
+msgid "Salida:"
+msgstr "出力："
+
+#: src/gui.c src/models.c
+msgid "Selecciona el modelo .bin (o define WHISPER_MODEL)"
+msgstr ".binモデルを選択（またはWHISPER_MODELを設定）"
+
+#: src/gui.c src/models.c
+msgid "Modelo whisper:"
+msgstr "Whisperモデル："
+
+#: src/gui.c src/models.c
+msgid "Modelo (modo sencillo):"
+msgstr "モデル（シンプルモード）："
+
+#: src/gui.c src/models.c
+msgid "Idioma:"
+msgstr "言語："
+
+#: src/gui.c src/models.c
+msgid "Formato:"
+msgstr "フォーマット："
+
+#: src/gui.c src/models.c
+msgid "Limpiar lista"
+msgstr "リストをクリア"
+
+#: src/gui.c src/models.c
+msgid "Procesar"
+msgstr "処理開始"
+
+#: src/gui.c src/models.c
+msgid "Preciso"
+msgstr "高精度"
+
+#: src/gui.c src/models.c
+msgid "Equilibrado"
+msgstr "バランス"
+
+#: src/gui.c src/models.c
+msgid "Rápido"
+msgstr "高速"
+
+#: src/gui.c src/models.c
+msgid "Máxima fidelidad del habla; más lento y ocupa ~1.6 GB."
+msgstr "最高の音声忠実度。低速で約1.6GB使用。"
+
+#: src/gui.c src/models.c
+msgid "Buen balance entre calidad y velocidad; ~1.5 GB."
+msgstr "品質と速度の良いバランス。約1.5GB。"
+
+#: src/gui.c src/models.c
+msgid "El más veloz y ligero; algo menos preciso; ~0.5 GB."
+msgstr "最速・最軽量。やや精度は低下。約0.5GB。"

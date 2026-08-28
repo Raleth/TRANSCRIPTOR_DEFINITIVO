@@ -1,0 +1,350 @@
+# Russian translations for Ana-Trans.
+# Copyright (C) 2026 Ana-Trans
+# This file is distributed under the same license as the Ana-Trans package.
+msgid ""
+msgstr ""
+"Project-Id-Version: transcriptor 0.1.0\n"
+"POT-Creation-Date: 2026-08-13\n"
+"PO-Revision-Date: 2026-08-28\n"
+"Last-Translator: \n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"X-Display-Name: Русский\n"
+"X-Text-Direction: ltr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/gui.c src/models.c
+msgid "Cargando modelo"
+msgstr "Загрузка модели"
+
+#: src/gui.c src/models.c
+msgid "Convirtiendo"
+msgstr "Конвертация"
+
+#: src/gui.c src/models.c
+msgid "Transcribiendo"
+msgstr "Транскрибация"
+
+#: src/gui.c src/models.c
+msgid "Listo"
+msgstr "Готово"
+
+#: src/gui.c src/models.c
+msgid "Sistema (idioma del sistema)"
+msgstr "Система (язык системы)"
+
+#: src/gui.c src/models.c
+msgid "Español"
+msgstr "Испанский"
+
+#: src/gui.c src/models.c
+msgid "English"
+msgstr "Английский"
+
+#: src/gui.c src/models.c
+msgid "Modelo personalizado"
+msgstr "Пользовательская модель"
+
+#: src/gui.c src/models.c
+msgid "Modo sencillo"
+msgstr "Простой режим"
+
+#: src/gui.c src/models.c
+msgid "Los cambios se guardan automáticamente en:"
+msgstr "Изменения автоматически сохраняются в:"
+
+#: src/gui.c src/models.c
+msgid "Listo."
+msgstr "Готово."
+
+#: src/gui.c src/models.c
+msgid "%u archivo(s) en cola."
+msgstr "%u файл(ов) в очереди."
+
+#: src/gui.c src/models.c
+msgid "Seleccionar carpeta de entrada"
+msgstr "Выбрать входную папку"
+
+#: src/gui.c src/models.c
+msgid "Agregar archivos de audio/video"
+msgstr "Добавить аудио/видео файлы"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar carpeta de salida"
+msgstr "Выбрать выходную папку"
+
+#: src/gui.c src/models.c
+msgid "Seleccionar modelo de whisper (.bin)"
+msgstr "Выбрать модель Whisper (.bin)"
+
+#: src/gui.c src/models.c
+msgid "Descargando modelo %s (%d/%d)…"
+msgstr "Загрузка модели %s (%d/%d)…"
+
+#: src/gui.c src/models.c
+msgid "Modelo %s listo (%d/%d)."
+msgstr "Модель %s готова (%d/%d)."
+
+#: src/gui.c src/models.c
+msgid "Cargando modelo…"
+msgstr "Загрузка модели…"
+
+#: src/gui.c src/models.c
+msgid "%d/%d · %d%% — %s (%s)"
+msgstr "%d/%d · %d%% — %s (%s)"
+
+#: src/gui.c src/models.c
+msgid "Proceso terminado: %d de %d archivo(s) convertidos."
+msgstr "Обработка завершена: %d из %d файл(ов) конвертировано."
+
+#: src/gui.c src/models.c
+msgid "Completado"
+msgstr "Завершено"
+
+#: src/gui.c src/models.c
+msgid "Modelo descargado."
+msgstr "Модель загружена."
+
+#: src/gui.c src/models.c
+msgid "Descarga de modelos terminada: %d de %d correctos."
+msgstr "Загрузка моделей завершена: %d из %d успешно."
+
+#: src/gui.c src/models.c
+msgid "Modelo descargado"
+msgstr "Модель загружена"
+
+#: src/gui.c src/models.c
+msgid "Error al descargar el modelo."
+msgstr "Ошибка загрузки модели."
+
+#: src/gui.c src/models.c
+msgid "Descarga fallida"
+msgstr "Ошибка загрузки"
+
+#: src/gui.c src/models.c
+msgid "Modelos del modo sencillo listos."
+msgstr "Модели простого режима готовы."
+
+#: src/gui.c src/models.c
+msgid "Modelos listos"
+msgstr "Модели готовы"
+
+#: src/gui.c src/models.c
+msgid "La descarga terminó con errores (%d de %d modelos)."
+msgstr "Загрузка завершена с ошибками (%d из %d моделей)."
+
+#: src/gui.c src/models.c
+msgid "Descarga con errores"
+msgstr "Загрузка с ошибками"
+
+#: src/gui.c src/models.c
+msgid "Procesamiento en curso; espera a que termine."
+msgstr "Идет обработка; дождитесь завершения."
+
+#: src/gui.c src/models.c
+msgid "Ya hay un procesamiento en curso."
+msgstr "Обработка уже выполняется."
+
+#: src/gui.c src/models.c
+msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
+msgstr "Нет файлов в очереди. Выберите папку или добавьте файлы."
+
+#: src/gui.c src/models.c
+msgid "Indica una carpeta de salida primero."
+msgstr "Сначала укажите выходную папку."
+
+#: src/gui.c src/models.c
+msgid "El modelo '%s' aún no está descargado (modo sencillo)."
+msgstr "Модель '%s' еще не загружена (простой режим)."
+
+#: src/gui.c src/models.c
+msgid "Selecciona el modelo de whisper (.bin) o define WHISPER_MODEL."
+msgstr "Выберите модель Whisper (.bin) или задайте WHISPER_MODEL."
+
+#: src/gui.c src/models.c
+msgid "Procesando…"
+msgstr "Обработка…"
+
+#: src/gui.c src/models.c
+msgid "No se pudo iniciar el procesamiento."
+msgstr "Не удалось начать обработку."
+
+#: src/gui.c src/models.c
+msgid "Lista vaciada."
+msgstr "Очередь очищена."
+
+#: src/gui.c src/models.c
+msgid "No se pudo cambiar el idioma (catálogo no encontrado)."
+msgstr "Не удалось сменить язык (каталог не найден)."
+
+msgid "Backend de transcripción:"
+msgstr "Бэкенд транскрибации:"
+
+msgid "Backend efectivo"
+msgstr "Активный бэкенд"
+
+msgid "Automático"
+msgstr "Автоматически"
+
+msgid "CPU normal"
+msgstr "Обычный CPU"
+
+msgid "CPU + OpenBLAS"
+msgstr "CPU + OpenBLAS"
+
+msgid "NVIDIA GPU (CUDA)"
+msgstr "NVIDIA GPU (CUDA)"
+
+msgid "GPU (Vulkan)"
+msgstr "GPU (Vulkan)"
+
+#: src/gui.c src/models.c
+msgid "Descargado"
+msgstr "Загружено"
+
+#: src/gui.c src/models.c
+msgid "Pendiente de descarga"
+msgstr "Ожидает загрузки"
+
+#: src/gui.c src/models.c
+msgid "Descargado ✓"
+msgstr "Загружено ✓"
+
+#: src/gui.c src/models.c
+msgid "Ya hay una tarea en curso; espera a que termine."
+msgstr "Задача уже выполняется; дождитесь завершения."
+
+#: src/gui.c src/models.c
+msgid "Descargando modelos del modo sencillo…"
+msgstr "Загрузка моделей простого режима…"
+
+#: src/gui.c src/models.c
+msgid "No se pudo iniciar la descarga."
+msgstr "Не удалось начать загрузку."
+
+#: src/gui.c src/models.c
+msgid "Modo de modelo:"
+msgstr "Режим модели:"
+
+#: src/gui.c src/models.c
+msgid "Ruta del modelo .bin preferido"
+msgstr "Путь к предпочтительной .bin модели"
+
+#: src/gui.c src/models.c
+msgid "Modelo personalizado:"
+msgstr "Пользовательская модель:"
+
+#: src/gui.c src/models.c
+msgid "Modelos del modo sencillo:"
+msgstr "Модели простого режима:"
+
+#: src/gui.c src/models.c
+msgid "Descargar modelos"
+msgstr "Скачать модели"
+
+#: src/gui.c src/models.c
+msgid "Carpeta donde guardar las transcripciones"
+msgstr "Папка для сохранения транскрипций"
+
+#: src/gui.c src/models.c
+msgid "Carpeta de salida:"
+msgstr "Выходная папка:"
+
+#: src/gui.c src/models.c
+msgid "Idioma por defecto:"
+msgstr "Язык по умолчанию:"
+
+#: src/gui.c src/models.c
+msgid "Formato por defecto:"
+msgstr "Формат по умолчанию:"
+
+#: src/gui.c src/models.c
+msgid "Idioma de la interfaz:"
+msgstr "Язык интерфейса:"
+
+#: src/gui.c src/models.c
+msgid "Preferencias"
+msgstr "Настройки"
+
+#: src/gui.c src/models.c
+msgid "Transcripción"
+msgstr "Транскрибация"
+
+#: src/gui.c src/models.c
+msgid "Carpeta o archivos a procesar"
+msgstr "Папка или файлы для обработки"
+
+#: src/gui.c src/models.c
+msgid "Carpeta…"
+msgstr "Папка…"
+
+#: src/gui.c src/models.c
+msgid "Archivos…"
+msgstr "Файлы…"
+
+#: src/gui.c src/models.c
+msgid "Entrada:"
+msgstr "Вход:"
+
+#: src/gui.c src/models.c
+msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
+msgstr "Нет файлов. Выберите папку или добавьте файлы."
+
+#: src/gui.c src/models.c
+msgid "Salida:"
+msgstr "Выход:"
+
+#: src/gui.c src/models.c
+msgid "Selecciona el modelo .bin (o define WHISPER_MODEL)"
+msgstr "Выберите .bin модель (или задайте WHISPER_MODEL)"
+
+#: src/gui.c src/models.c
+msgid "Modelo whisper:"
+msgstr "Модель Whisper:"
+
+#: src/gui.c src/models.c
+msgid "Modelo (modo sencillo):"
+msgstr "Модель (простой режим):"
+
+#: src/gui.c src/models.c
+msgid "Idioma:"
+msgstr "Язык:"
+
+#: src/gui.c src/models.c
+msgid "Formato:"
+msgstr "Формат:"
+
+#: src/gui.c src/models.c
+msgid "Limpiar lista"
+msgstr "Очистить список"
+
+#: src/gui.c src/models.c
+msgid "Procesar"
+msgstr "Обработать"
+
+#: src/gui.c src/models.c
+msgid "Preciso"
+msgstr "Точный"
+
+#: src/gui.c src/models.c
+msgid "Equilibrado"
+msgstr "Сбалансированный"
+
+#: src/gui.c src/models.c
+msgid "Rápido"
+msgstr "Быстрый"
+
+#: src/gui.c src/models.c
+msgid "Máxima fidelidad del habla; más lento y ocupa ~1.6 GB."
+msgstr "Максимальная точность речи; медленнее и занимает ~1,6 ГБ."
+
+#: src/gui.c src/models.c
+msgid "Buen balance entre calidad y velocidad; ~1.5 GB."
+msgstr "Хороший баланс качества и скорости; ~1,5 ГБ."
+
+#: src/gui.c src/models.c
+msgid "El más veloz y ligero; algo menos preciso; ~0.5 GB."
+msgstr "Самый быстрый и легкий; чуть менее точный; ~0,5 ГБ."
