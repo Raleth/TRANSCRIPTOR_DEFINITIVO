@@ -8,6 +8,7 @@
 #include "i18n.h"
 
 #include <glib.h>
+#include <locale.h>
 #include <string.h>
 
 #ifndef PO_DIR
@@ -123,6 +124,55 @@ test_catalog_registration_and_switching (void)
     g_ptr_array_free (expected, TRUE);
 }
 
+static void
+test_system_direction_not_inverted (void)
+{
+    /* Bug regresivo: "Sistema (idioma del sistema)" con locale español
+     * volteaba la interfaz a RTL porque pango_language_includes_script("C")
+     * es conservadora y devuelve TRUE para etiquetas desconocidas. La 2ª
+     * captura muestra Preferencias totalmente espejada con LC_MESSAGES=es_MX. */
+
+    /* 1) LC_ALL=C: la lista de g_get_language_names termina en "C".
+     *    "C" no es un idioma real y no debe activar RTL. */
+    g_setenv ("LC_ALL", "C", TRUE);
+    g_unsetenv ("LC_MESSAGES");
+    g_setenv ("LANG", "C", TRUE);
+    g_unsetenv ("LANGUAGE");
+    setlocale (LC_ALL, "");
+    g_assert_true (i18n_set_language ("sistema"));
+    g_assert_false (i18n_language_is_rtl ("sistema"));
+    g_assert_false (i18n_is_rtl ());
+
+    /* 2) Sistema con locale español regional: es_MX.UTF-8 -> debe resolver
+     *    al catálogo "es" (ltr) y no voltear. Antes el bucle sobre
+     *    g_get_language_names() llegaba a "C" y devolvía RTL. */
+    g_setenv ("LC_ALL", "", TRUE);
+    g_setenv ("LC_MESSAGES", "es_MX.UTF-8", TRUE);
+    g_setenv ("LANG", "es_MX.UTF-8", TRUE);
+    g_unsetenv ("LANGUAGE");
+    setlocale (LC_ALL, "");
+    g_assert_true (i18n_set_language ("sistema"));
+    g_assert_false (i18n_language_is_rtl ("sistema"));
+    g_assert_false (i18n_is_rtl ());
+
+    /* 3) Idiomas explícitos siguen siendo LTR (metadatos direction=ltr). */
+    g_assert_false (i18n_language_is_rtl ("es"));
+    g_assert_false (i18n_language_is_rtl ("en"));
+    g_assert_false (i18n_language_is_rtl ("de"));
+    g_assert_false (i18n_language_is_rtl ("fr"));
+
+    /* 4) Alternancia sistema<->explícito no deja RTL pegado. */
+    g_assert_true (i18n_set_language ("en"));
+    g_assert_false (i18n_language_is_rtl ("en"));
+    g_assert_false (i18n_is_rtl ());
+    g_assert_true (i18n_set_language ("sistema"));
+    g_assert_false (i18n_is_rtl ());
+    g_assert_true (i18n_set_language ("es"));
+    g_assert_false (i18n_is_rtl ());
+    g_assert_true (i18n_set_language ("sistema"));
+    g_assert_false (i18n_is_rtl ());
+}
+
 int
 main (void)
 {
@@ -139,5 +189,6 @@ main (void)
     g_assert_true (i18n_set_language ("en"));
     g_assert_cmpstr (i18n_t ("Procesar"), ==, "Process");
     test_catalog_registration_and_switching ();
+    test_system_direction_not_inverted ();
     return 0;
 }

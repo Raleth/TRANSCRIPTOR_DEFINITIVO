@@ -3,7 +3,7 @@
  *
  * [PROYECTO]    Ana-Trans: idioma activo, idiomas disponibles, callbacks de
  *               re-render y detección RTL.
- * [DEPENDENCIA] gettext (libintl), GLib (rutas, g_setenv, GDir), Pango (RTL).
+ * [DEPENDENCIA] gettext (libintl), GLib (rutas, g_setenv, GDir).
  * ========================================================================== */
 
 #include "i18n.h"
@@ -14,7 +14,6 @@
 #include <string.h>
 
 #include <glib.h>
-#include <pango/pango.h>
 
 #ifndef I18N_LOCALEDIR
 #define I18N_LOCALEDIR "locale"
@@ -201,40 +200,70 @@ i18n_language_name (const char *lang)
     return g_strdup ((lang != NULL && *lang != '\0') ? lang : "?");
 }
 
-static gboolean
-pango_language_is_rtl (const char *language)
+/* Normaliza "es_MX.UTF-8" -> "es_MX", "sr@latin" -> "sr". */
+static gchar *
+normalize_locale (const char *locale)
 {
-    if (language == NULL || *language == '\0')
-        return FALSE;
+    if (locale == NULL || *locale == '\0')
+        return NULL;
+    gsize len = strcspn (locale, ".@");
+    if (len == 0)
+        return NULL;
+    return g_strndup (locale, len);
+}
 
-    PangoLanguage *pango_lang = pango_language_from_string (language);
-    static const PangoScript rtl_scripts[] = {
-        PANGO_SCRIPT_ARABIC,
-        PANGO_SCRIPT_HEBREW,
-        PANGO_SCRIPT_SYRIAC,
-        PANGO_SCRIPT_THAANA,
-        PANGO_SCRIPT_NKO,
-        PANGO_SCRIPT_MANDAIC,
-    };
+/* Busca el primer catálogo instalado que coincida con la lista de locales
+ * del sistema (LC_MESSAGES). Respeta el orden de preferencia y evita el
+ * falso positivo de "C" que con Pango se clasificaba como RTL. */
+static gchar *
+system_locale_matching_catalog (void)
+{
+    const char *const *names = g_get_language_names_with_category ("LC_MESSAGES");
+    if (names == NULL || names[0] == NULL)
+        names = g_get_language_names ();
 
-    for (guint i = 0; i < G_N_ELEMENTS (rtl_scripts); i++) {
-        if (pango_language_includes_script (pango_lang, rtl_scripts[i]))
-            return TRUE;
+    for (guint i = 0; names != NULL && names[i] != NULL; i++) {
+        const char *candidate = names[i];
+        if (is_c_locale (candidate))
+            continue;
+
+        gchar *norm = normalize_locale (candidate);
+        if (norm == NULL)
+            continue;
+
+        /* Intento directo: es_MX, pt_BR, zh_CN ... */
+        if (has_catalog (norm)) {
+            return norm; /* caller frees */
+        }
+
+        /* Fallback a lengua base: es_MX -> es */
+        gchar *sep = strchr (norm, '_');
+        if (sep != NULL) {
+            *sep = '\0';
+            if (has_catalog (norm)) {
+                return norm;
+            }
+        }
+
+        g_free (norm);
     }
-    return FALSE;
+    return NULL;
 }
 
 gboolean
 i18n_language_is_rtl (const char *lang)
 {
     if (g_strcmp0 (lang, "sistema") == 0) {
-        const char *const *names = g_get_language_names ();
-        if (names != NULL) {
-            for (guint i = 0; names[i] != NULL; i++) {
-                if (pango_language_is_rtl (names[i]))
-                    return TRUE;
-            }
+        gchar *matched = system_locale_matching_catalog ();
+        if (matched != NULL) {
+            gchar *direction = metadata_value (matched, "direction");
+            gboolean rtl = direction != NULL &&
+                           g_ascii_strcasecmp (direction, "rtl") == 0;
+            g_free (direction);
+            g_free (matched);
+            return rtl;
         }
+        /* Sin catálogo coincidente el fallback es el idioma base (español, LTR). */
         return FALSE;
     }
 

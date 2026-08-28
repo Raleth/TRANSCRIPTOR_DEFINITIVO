@@ -10,7 +10,7 @@ G_BEGIN_DECLS
  *
  * [PROYECTO]    Ana-Trans: catálogos po/, cambio de idioma sin reiniciar y
  *               callback de re-render para la GUI y metadatos por catálogo.
- * [DEPENDENCIA] gettext (libintl, librería del sistema), GLib, Pango.
+ * [DEPENDENCIA] gettext (libintl, librería del sistema), GLib.
  *
  * Convención: la GUI marca cada texto con i18n_t() (o el alias t()); los
  * msgid son las cadenas en español (idioma base). Los catálogos se compilan
