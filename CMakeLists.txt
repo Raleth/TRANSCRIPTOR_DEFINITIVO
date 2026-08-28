@@ -6,6 +6,8 @@ project(transcriptor
     LANGUAGES C CXX
 )
 
+include(GNUInstallDirs)
+
 # ---------------------------------------------------------------------------
 # Estándares de lenguaje
 # ---------------------------------------------------------------------------
@@ -109,9 +111,11 @@ target_compile_definitions(transcriptor PRIVATE
     MODELS_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts")
 
 # Internacionalización: directorio donde viven los catálogos .mo
-# (compilados por scripts/build-mo.sh a partir de po/*.po).
+# (compilados por scripts/build-mo.sh a partir de po/*.po, junto con sus
+# metadatos de nombre y dirección).
 target_compile_definitions(transcriptor PRIVATE
-    I18N_LOCALEDIR="${CMAKE_SOURCE_DIR}/locale")
+    I18N_LOCALEDIR="${CMAKE_SOURCE_DIR}/locale"
+    I18N_INSTALL_LOCALEDIR="${CMAKE_INSTALL_FULL_DATADIR}/transcriptor/locale")
 
 # Compila los catálogos de traducción (po/*.po -> locale/<lang>/LC_MESSAGES).
 # No falla si msgfmt no está instalado: se usan los msgid (español).
@@ -145,6 +149,21 @@ target_compile_features(i18n_layout PRIVATE c_std_17)
 add_dependencies(i18n_layout i18n_mo)
 add_test(NAME i18n_layout COMMAND i18n_layout)
 
+# i18n_catalogs: comprueba que todo .po tiene un .mo registrado y que cada
+# idioma descubierto puede activarse y cambiarse en caliente.
+add_executable(i18n_catalogs
+    tests/i18n_catalogs.c
+    src/i18n.c
+)
+target_include_directories(i18n_catalogs PRIVATE src)
+target_compile_definitions(i18n_catalogs PRIVATE
+    I18N_LOCALEDIR="${CMAKE_SOURCE_DIR}/locale"
+    PO_DIR="${CMAKE_SOURCE_DIR}/po")
+target_link_libraries(i18n_catalogs PRIVATE PkgConfig::GTK4)
+target_compile_features(i18n_catalogs PRIVATE c_std_17)
+add_dependencies(i18n_catalogs i18n_mo)
+add_test(NAME i18n_catalogs COMMAND i18n_catalogs)
+
 # backend_test: verifica la API y la política del backend sin depender de una
 # GPU concreta. La disponibilidad de aceleradores se comprueba dinámicamente.
 add_executable(backend_test
@@ -163,3 +182,11 @@ target_link_libraries(transcriptor
         llama             # llama.cpp
         libzip::zip       # DOCX
 )
+
+# Instala el binario y todos los catálogos/metadatos generados. Los recursos
+# siguen siendo descubiertos dinámicamente, por lo que no hay una lista de
+# idiomas que mantener en CMake.
+install(TARGETS transcriptor
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/locale/"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/transcriptor/locale")

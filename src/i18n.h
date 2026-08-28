@@ -9,13 +9,14 @@ G_BEGIN_DECLS
  * i18n: internacionalización de la interfaz con gettext y cambio en caliente.
  *
  * [PROYECTO]    Ana-Trans: catálogos po/, cambio de idioma sin reiniciar y
- *               callback de re-render para la GUI.
- * [DEPENDENCIA] gettext (libintl, librería del sistema), GLib.
+ *               callback de re-render para la GUI y metadatos por catálogo.
+ * [DEPENDENCIA] gettext (libintl, librería del sistema), GLib, Pango.
  *
  * Convención: la GUI marca cada texto con i18n_t() (o el alias t()); los
  * msgid son las cadenas en español (idioma base). Los catálogos se compilan
- * de po/*.po a locale/<lang>/LC_MESSAGES/transcriptor.mo (ver
- * scripts/build-mo.sh) y se cargan desde I18N_LOCALEDIR.
+ * de po/*.po a locale/<lang>/LC_MESSAGES/transcriptor.mo y sus metadatos a
+ * locale/<lang>/transcriptor.lang (ver scripts/build-mo.sh); ambos se cargan
+ * desde I18N_LOCALEDIR.
  */
 
 /* Inicializa gettext y aplica el idioma pedido. Idempotente. */
@@ -26,6 +27,16 @@ const char *i18n_t (const char *msgid);
 
 /* TRUE si existe catálogo para el idioma ("sistema" siempre es válido). */
 gboolean i18n_has_language (const char *lang);
+
+/*
+ * Metadatos del idioma instalados junto al catálogo .mo. El nombre es el
+ * nombre propio del idioma (por ejemplo, "Deutsch"). El llamador libera el
+ * resultado con g_free(). Si faltan metadatos, devuelve una copia del código.
+ */
+gchar *i18n_language_name (const char *lang);
+
+/* TRUE si el idioma usa dirección de escritura RTL. */
+gboolean i18n_language_is_rtl (const char *lang);
 
 /*
  * Cambia el idioma en caliente: "sistema" (locale del SO) o un código

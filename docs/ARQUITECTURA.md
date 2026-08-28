@@ -67,7 +67,7 @@ reúne los archivos de entrada y quién muestra el resultado.
 | `fmt_*.c` | Un escritor de formato cada uno | `formats.c` |
 | `models.c` | Catálogo de modelos del modo sencillo + descarga | `gui.c`, `controller.c`, `config.c` |
 | `cleanup.c` | Carpeta temporal de WAV + limpieza ante señales | `process.c` |
-| `i18n.c` | Internacionalización (gettext): idioma activo, cambio en caliente, RTL | `gui.c` |
+| `i18n.c` | Internacionalización (gettext): catálogos, metadatos, cambio en caliente y RTL | `gui.c` |
 
 ## Modos de modelo
 
@@ -96,6 +96,15 @@ La preferencia `transcription-backend` acepta `auto`, `cpu`, `openblas`,
 runtime: CUDA exige una GPU NVIDIA; Vulkan puede funcionar con AMD, NVIDIA o
 Intel. Los backends inaccesibles se desactivan en la GUI. En modo automático la
 prioridad es CUDA → Vulkan → OpenBLAS → CPU.
+
+## Localización
+
+Los catálogos de interfaz viven en `po/` y usan español como idioma base.
+Además de las traducciones, cada cabecera `.po` declara `Language`,
+`X-Display-Name` y `X-Text-Direction`. Durante la compilación,
+`scripts/build-mo.sh` genera el `.mo` y un archivo `transcriptor.lang` con esos
+metadatos. La GUI descubre ambos recursos dinámicamente; añadir un catálogo no
+requiere registrarlo en el código, CMake ni las pruebas.
 
 ## Concurrencia
 

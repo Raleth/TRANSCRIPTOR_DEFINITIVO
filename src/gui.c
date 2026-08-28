@@ -185,19 +185,6 @@ phase_label (const char *phase)
     return (phase != NULL) ? phase : "";
 }
 
-/* Nombre legible del idioma en su propio idioma (msgid en el catálogo). */
-static const char *
-ui_lang_name (const char *code)
-{
-    if (g_strcmp0 (code, "sistema") == 0)
-        return t_ ("Sistema (idioma del sistema)");
-    if (g_strcmp0 (code, "es") == 0)
-        return t_ ("Español");
-    if (g_strcmp0 (code, "en") == 0)
-        return t_ ("English");
-    return code; /* idioma no catalogado: se muestra su código */
-}
-
 /* Índice de un código dentro de st->ui_lang_codes (fallback si no está). */
 static guint
 ui_lang_code_index (AppState *st, const char *code, guint fallback)
@@ -220,13 +207,17 @@ make_ui_lang_dropdown (AppState *st)
     GtkStringList *list = gtk_string_list_new (NULL);
     st->ui_lang_codes = g_ptr_array_new_with_free_func (g_free);
 
-    gtk_string_list_append (list, ui_lang_name ("sistema"));
+    gchar *system_name = i18n_language_name ("sistema");
+    gtk_string_list_append (list, system_name);
+    g_free (system_name);
     g_ptr_array_add (st->ui_lang_codes, g_strdup ("sistema"));
 
     GPtrArray *langs = i18n_languages ();
     for (guint i = 0; i < langs->len; i++) {
         const char *code = g_ptr_array_index (langs, i);
-        gtk_string_list_append (list, ui_lang_name (code));
+        gchar *name = i18n_language_name (code);
+        gtk_string_list_append (list, name);
+        g_free (name);
         g_ptr_array_add (st->ui_lang_codes, g_strdup (code));
     }
     i18n_free_languages (langs);
@@ -252,9 +243,12 @@ refresh_ui_language_combo (AppState *st)
     /* Reconstruir el modelo con los nombres ya traducidos (los códigos no
      * cambian: viven en st->ui_lang_codes, mismo orden). */
     GtkStringList *list = gtk_string_list_new (NULL);
-    for (guint i = 0; i < st->ui_lang_codes->len; i++)
-        gtk_string_list_append (list,
-                                ui_lang_name (g_ptr_array_index (st->ui_lang_codes, i)));
+    for (guint i = 0; i < st->ui_lang_codes->len; i++) {
+        gchar *name = i18n_language_name (
+            g_ptr_array_index (st->ui_lang_codes, i));
+        gtk_string_list_append (list, name);
+        g_free (name);
+    }
 
     /* Bloquear los callbacks: set_model()/set_selected() emiten
      * notify::selected y reentrarían en on_pref_ui_lang_changed(). */
@@ -1188,7 +1182,7 @@ refresh_one_backend_group (GtkWidget **radios, GtkWidget *status_label)
         TranscribeBackend effective = backend_resolve (selected);
         gchar *text = g_strdup_printf ("%s: %s",
                                        t_ ("Backend efectivo"),
-                                       backend_label (effective));
+                                       t_ (backend_label (effective)));
         gtk_label_set_text (GTK_LABEL (status_label), text);
         g_free (text);
     }
@@ -1412,7 +1406,9 @@ build_preferences_tab (AppState *st, GtkNotebook *notebook)
     const KnownModel *km = models_known ();
     for (int i = 0; i < 3 && km[i].id != NULL; i++) {
         GtkWidget *r = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-        gtk_box_append (GTK_BOX (r), gtk_label_new (km[i].label));
+        GtkWidget *label_model = gtk_label_new (km[i].label);
+        i18n_bind (st, label_model, I18N_KIND_LABEL, km[i].label);
+        gtk_box_append (GTK_BOX (r), label_model);
         st->label_pref_easy_status[i] = gtk_label_new ("");
         gtk_widget_set_hexpand (st->label_pref_easy_status[i], TRUE);
         gtk_label_set_xalign (GTK_LABEL (st->label_pref_easy_status[i]), 0.0f);
@@ -1809,7 +1805,5 @@ gui_activate (GtkApplication *app)
 
     gtk_window_present (GTK_WINDOW (st->window));
 }
-
-
 
 

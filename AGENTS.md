@@ -5,7 +5,7 @@
 - This is a single C17/C++17 CMake project; Linux is the reference platform. Clone vcpkg into `./vcpkg` before configuring: `git clone https://github.com/microsoft/vcpkg.git vcpkg`.
 - Use the checked-in preset sequence from the repository root: `cmake --preset linux`, then `cmake --build --preset linux`. The first configure builds the manifest dependencies and may be slow.
 - The Linux binary is `build/linux/transcriptor`. Run the GUI with no arguments; pass files or a folder for headless batch CLI mode. `--list-backends` reports actual backend availability.
-- Run tests after building with `ctest --test-dir build/linux`; this runs `i18n_layout` and `backend_test`. The OpenBLAS test skips when that backend is unavailable, and the i18n test does not need a display.
+- Run tests after building with `ctest --test-dir build/linux`; this runs `i18n_layout`, `i18n_catalogs`, and `backend_test`. The OpenBLAS test skips when that backend is unavailable, and the i18n tests do not need a display.
 - `scripts/check-i18n.sh` requires `msgfmt`; it validates `.po` syntax, catalog keys, and format placeholders. `scripts/build-mo.sh` is also run by every CMake build and regenerates ignored `locale/` files.
 - There is no repository-configured lint, formatter, CI workflow, or separate typecheck; use the CMake build, CTest, and i18n check for focused verification.
 

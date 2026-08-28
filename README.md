@@ -11,7 +11,7 @@ Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg
 - Output formats: `txt`, `markdown`, `latex`, `docx`, `pdf`.
 - **Easy mode** (default): 3 Whisper models, auto-downloaded on first run and reused afterwards.
 - **Custom mode**: use any whisper.cpp `.bin` model.
-- **Multilingual UI** (es/en): switch the interface language at runtime, without restarting.
+- **Multilingual UI**: discovers installed catalogs and switches the interface language at runtime, without restarting.
 - Backend selection: standard CPU, CPU + OpenBLAS, NVIDIA CUDA, Vulkan, or automatic.
 - Backends that are not compiled, lack a driver, or are incompatible with the hardware are disabled automatically.
 

@@ -3,7 +3,7 @@
  *
  * [PROYECTO]    Ana-Trans: idioma activo, idiomas disponibles, callbacks de
  *               re-render y detección RTL.
- * [DEPENDENCIA] gettext (libintl), GLib (rutas, g_setenv, GDir).
+ * [DEPENDENCIA] gettext (libintl), GLib (rutas, g_setenv, GDir), Pango (RTL).
  * ========================================================================== */
 
 #include "i18n.h"
@@ -14,12 +14,31 @@
 #include <string.h>
 
 #include <glib.h>
+#include <pango/pango.h>
 
 #ifndef I18N_LOCALEDIR
 #define I18N_LOCALEDIR "locale"
 #endif
 
 #define I18N_PACKAGE "transcriptor"
+#define I18N_METADATA_FILE  "transcriptor.lang"
+#define I18N_METADATA_GROUP "language"
+
+static const char *
+locale_dir (void)
+{
+    const char *override = g_getenv ("TRANSCRIPTOR_LOCALEDIR");
+    if (override != NULL && *override != '\0')
+        return override;
+
+#ifdef I18N_INSTALL_LOCALEDIR
+    /* En desarrollo se priorizan los catálogos del árbol fuente; tras
+     * instalar la aplicación se usa el directorio de datos del sistema. */
+    if (!g_file_test (I18N_LOCALEDIR, G_FILE_TEST_IS_DIR))
+        return I18N_INSTALL_LOCALEDIR;
+#endif
+    return I18N_LOCALEDIR;
+}
 
 static gboolean g_init = FALSE;
 static gchar *g_lang = NULL; /* "sistema" o código activo */
@@ -33,33 +52,38 @@ typedef struct {
 static GPtrArray *g_cbs = NULL;
 static guint g_next_cb_id = 1;
 
-/* Idiomas que se escriben de derecha a izquierda (ISO 639-1). */
-static const char *const k_rtl_codes[] = {
-    "ar", "fa", "he", "ur", "ku", "ps", "dv", "ug",
-};
-
 static gint
 compare_str (gconstpointer a, gconstpointer b)
 {
     return g_strcmp0 (*(const char *const *) a, *(const char *const *) b);
 }
 
-static gboolean
-lang_is_rtl_code (const char *code)
+static gchar *
+metadata_value (const char *lang, const char *key)
 {
-    if (code == NULL)
-        return FALSE;
-    for (guint i = 0; i < G_N_ELEMENTS (k_rtl_codes); i++) {
-        if (g_ascii_strcasecmp (code, k_rtl_codes[i]) == 0)
-            return TRUE;
-    }
-    return FALSE;
+    if (lang == NULL || *lang == '\0' || key == NULL || *key == '\0')
+        return NULL;
+
+    gchar *path = g_build_filename (locale_dir (), lang,
+                                    I18N_METADATA_FILE, NULL);
+    GKeyFile *file = g_key_file_new ();
+    GError *error = NULL;
+    gchar *value = NULL;
+
+    if (g_key_file_load_from_file (file, path, G_KEY_FILE_NONE, &error))
+        value = g_key_file_get_string (file, I18N_METADATA_GROUP, key, NULL);
+
+    if (error != NULL)
+        g_error_free (error);
+    g_key_file_free (file);
+    g_free (path);
+    return value;
 }
 
 static gchar *
 catalog_path (const char *lang)
 {
-    return g_build_filename (I18N_LOCALEDIR, lang, "LC_MESSAGES",
+    return g_build_filename (locale_dir (), lang, "LC_MESSAGES",
                              I18N_PACKAGE ".mo", NULL);
 }
 
@@ -74,6 +98,55 @@ has_catalog (const char *lang)
     return ok;
 }
 
+static gboolean
+is_c_locale (const char *locale_name)
+{
+    return locale_name != NULL &&
+           (g_ascii_strcasecmp (locale_name, "C") == 0 ||
+            g_ascii_strcasecmp (locale_name, "POSIX") == 0 ||
+            g_ascii_strncasecmp (locale_name, "C.", 2) == 0);
+}
+
+/* LANGUAGE solo funciona si LC_MESSAGES no es un locale de tipo C. Busca
+ * un locale real para que gettext pueda aplicar el catálogo seleccionado,
+ * sin cambiar las demás categorías del locale del proceso. */
+static gboolean
+use_non_c_messages_locale (void)
+{
+    const char *current = setlocale (LC_MESSAGES, NULL);
+    if (!is_c_locale (current))
+        return TRUE;
+
+    /* Si LC_ALL era C, LANG puede seguir apuntando al locale del usuario. */
+    const char *env_names[] = {
+        g_getenv ("LC_MESSAGES"),
+        g_getenv ("LANG"),
+    };
+    for (guint i = 0; i < G_N_ELEMENTS (env_names); i++) {
+        const char *candidate = env_names[i];
+        if (candidate == NULL || *candidate == '\0' || is_c_locale (candidate))
+            continue;
+        if (setlocale (LC_MESSAGES, candidate) != NULL &&
+            !is_c_locale (setlocale (LC_MESSAGES, NULL)))
+            return TRUE;
+    }
+
+    /* Nombres habituales en Linux. C.UTF-8 no sirve: gettext también lo
+     * trata como locale C e ignora LANGUAGE. */
+    static const char *const candidates[] = {
+        "en_US.UTF-8", "en_US.utf8",
+        "en_GB.UTF-8", "en_GB.utf8",
+        "es_ES.UTF-8", "es_ES.utf8",
+        "es_MX.UTF-8", "es_MX.utf8",
+    };
+    for (guint i = 0; i < G_N_ELEMENTS (candidates); i++) {
+        if (setlocale (LC_MESSAGES, candidates[i]) != NULL &&
+            !is_c_locale (setlocale (LC_MESSAGES, NULL)))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 void
 i18n_init (void)
 {
@@ -82,14 +155,20 @@ i18n_init (void)
     g_init = TRUE;
 
     setlocale (LC_ALL, "");
-    bindtextdomain (I18N_PACKAGE, I18N_LOCALEDIR);
+    bindtextdomain (I18N_PACKAGE, locale_dir ());
     bind_textdomain_codeset (I18N_PACKAGE, "UTF-8");
     textdomain (I18N_PACKAGE);
 
     /* Idioma pedido: por env (override) o por defecto "sistema". La GUI
      * completa la preferencia guardada en config. */
     const char *env = g_getenv ("TRANSCRIPT_UI_LANG");
-    i18n_set_language ((env != NULL && *env != '\0') ? env : "sistema");
+    if (env != NULL && *env != '\0') {
+        if (!i18n_set_language (env))
+            g_warning ("No se pudo activar el idioma de interfaz '%s'", env);
+    } else {
+        g_free (g_lang);
+        g_lang = g_strdup ("sistema");
+    }
 }
 
 const char *
@@ -108,6 +187,64 @@ i18n_has_language (const char *lang)
     return has_catalog (lang);
 }
 
+gchar *
+i18n_language_name (const char *lang)
+{
+    if (g_strcmp0 (lang, "sistema") == 0)
+        return g_strdup (i18n_t ("Sistema (idioma del sistema)"));
+
+    gchar *name = metadata_value (lang, "name");
+    if (name != NULL && *name != '\0')
+        return name;
+
+    g_free (name);
+    return g_strdup ((lang != NULL && *lang != '\0') ? lang : "?");
+}
+
+static gboolean
+pango_language_is_rtl (const char *language)
+{
+    if (language == NULL || *language == '\0')
+        return FALSE;
+
+    PangoLanguage *pango_lang = pango_language_from_string (language);
+    static const PangoScript rtl_scripts[] = {
+        PANGO_SCRIPT_ARABIC,
+        PANGO_SCRIPT_HEBREW,
+        PANGO_SCRIPT_SYRIAC,
+        PANGO_SCRIPT_THAANA,
+        PANGO_SCRIPT_NKO,
+        PANGO_SCRIPT_MANDAIC,
+    };
+
+    for (guint i = 0; i < G_N_ELEMENTS (rtl_scripts); i++) {
+        if (pango_language_includes_script (pango_lang, rtl_scripts[i]))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+gboolean
+i18n_language_is_rtl (const char *lang)
+{
+    if (g_strcmp0 (lang, "sistema") == 0) {
+        const char *const *names = g_get_language_names ();
+        if (names != NULL) {
+            for (guint i = 0; names[i] != NULL; i++) {
+                if (pango_language_is_rtl (names[i]))
+                    return TRUE;
+            }
+        }
+        return FALSE;
+    }
+
+    gchar *direction = metadata_value (lang, "direction");
+    gboolean rtl = direction != NULL &&
+                   g_ascii_strcasecmp (direction, "rtl") == 0;
+    g_free (direction);
+    return rtl;
+}
+
 gboolean
 i18n_set_language (const char *lang)
 {
@@ -120,20 +257,50 @@ i18n_set_language (const char *lang)
 
     if (g_strcmp0 (wanted, "sistema") == 0) {
         g_unsetenv ("LANGUAGE");
-        setlocale (LC_ALL, "");
+        if (setlocale (LC_MESSAGES, "") == NULL)
+            return FALSE;
         g_free (g_lang);
         g_lang = g_strdup ("sistema");
     } else {
         if (!has_catalog (wanted))
             return FALSE;
+
+        /* `en`/`es` son códigos de catálogo, no necesariamente nombres de
+         * locales instalados. gettext selecciona el catálogo con LANGUAGE;
+         * no se debe hacer fallar el cambio por setlocale("en"). */
+        const char *previous_locale = setlocale (LC_MESSAGES, NULL);
         g_setenv ("LANGUAGE", wanted, TRUE);
-        setlocale (LC_ALL, wanted);
+
+        /* LANGUAGE es ignorado por gettext cuando LC_MESSAGES es C, POSIX o
+         * una variante C.UTF-8. Hay que usar un locale regional real; C.UTF-8
+         * no es suficiente aunque sea válido para setlocale(). */
+        if (is_c_locale (previous_locale)) {
+            if (!use_non_c_messages_locale ()) {
+                if (g_lang != NULL && g_strcmp0 (g_lang, "sistema") != 0)
+                    g_setenv ("LANGUAGE", g_lang, TRUE);
+                else
+                    g_unsetenv ("LANGUAGE");
+                return FALSE;
+            }
+        }
+        /* Cuando el locale previo no es de tipo C no hace falta reinvocar
+         * setlocale(): LANGUAGE basta y la invalidación real ocurre más abajo,
+         * incrementando _nl_msg_cat_cntr a mano. */
+
         g_free (g_lang);
         g_lang = g_strdup (wanted);
     }
 
-    /* textdomain() de nuevo fuerza a libintl a recargar el catálogo con el
-     * nuevo idioma (sin esto, glibc mantiene en caché el idioma anterior). */
+    /* gettext() cachea las traducciones ya resueltas y solo las recalcula
+     * cuando detecta que cambió su contador interno _nl_msg_cat_cntr. Ese
+     * contador NO se incrementa solo por tocar la variable de entorno
+     * LANGUAGE ni por llamar textdomain(); hay que incrementarlo a mano.
+     * Esta es la técnica documentada por el manual de GNU gettext para
+     * cambiar de idioma en caliente sin reiniciar el proceso. */
+    {
+        extern int _nl_msg_cat_cntr;
+        ++_nl_msg_cat_cntr;
+    }
     textdomain (I18N_PACKAGE);
 
     /* Notificar a la GUI para que re-pinte los textos. */
@@ -156,15 +323,7 @@ i18n_get_language (void)
 gboolean
 i18n_is_rtl (void)
 {
-    const char *code = i18n_get_language ();
-
-    if (g_strcmp0 (code, "sistema") == 0) {
-        /* En modo sistema el idioma lo decide el locale del SO. */
-        const char *const *names = g_get_language_names ();
-        if (names != NULL && names[0] != NULL)
-            code = names[0];
-    }
-    return lang_is_rtl_code (code);
+    return i18n_language_is_rtl (i18n_get_language ());
 }
 
 GPtrArray *
@@ -172,14 +331,15 @@ i18n_languages (void)
 {
     GPtrArray *out = g_ptr_array_new_with_free_func (g_free);
 
-    GDir *d = g_dir_open (I18N_LOCALEDIR, 0, NULL);
+    GDir *d = g_dir_open (locale_dir (), 0, NULL);
     if (d == NULL)
         return out;
 
     const char *name;
     while ((name = g_dir_read_name (d)) != NULL) {
-        /* Solo códigos simples (es, en, ...); el resto se ignora. */
-        if (name[0] == '.' || strchr (name, '_') != NULL)
+        /* Ignorar entradas ocultas; también se aceptan códigos regionales
+         * como pt_BR o zh_CN si tienen un catálogo compilado. */
+        if (name[0] == '.')
             continue;
         if (!has_catalog (name))
             continue;

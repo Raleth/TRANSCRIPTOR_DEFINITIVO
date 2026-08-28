@@ -79,12 +79,19 @@ idioma base (los `msgid` son las cadenas en español) y el cambio de idioma es
 **en caliente** (sin reiniciar). Para añadir un idioma:
 
 1. Crea `po/<codigo>.po` (copia de `po/en.po` como plantilla) y traduce los
-   `msgstr`. También añade su nombre al `ui_lang_name()` de `gui.c` para que
-   se muestre en su propio idioma en el selector.
-2. Recompila: `cmake --build build/linux` (o `scripts/build-mo.sh`) genera
-   `locale/<codigo>/LC_MESSAGES/transcriptor.mo`.
-3. Verifica: `scripts/check-i18n.sh` (completitud y placeholders) y
-   `ctest --test-dir build/linux` (anchos y cambio en caliente).
+   `msgstr`.
+2. Completa la cabecera del catálogo: `Language: <codigo>`,
+   `X-Display-Name: <nombre propio>` y `X-Text-Direction: ltr` o `rtl`.
+3. Recompila: `cmake --build build/linux` (o `scripts/build-mo.sh`). Además del
+   catálogo `locale/<codigo>/LC_MESSAGES/transcriptor.mo`, se genera el archivo
+   de metadatos `locale/<codigo>/transcriptor.lang`.
+4. Verifica: `scripts/check-i18n.sh` (metadatos, catálogos, completitud y
+   placeholders) y `ctest --test-dir build/linux` (anchos, registro de idiomas,
+   dirección RTL y cambio en caliente).
+
+No es necesario modificar `src/`, `CMakeLists.txt` ni las pruebas. El selector
+descubre automáticamente cualquier catálogo instalado y obtiene su nombre y
+dirección desde los metadatos.
 
 Reglas al añadir/mover textos de la GUI:
 
