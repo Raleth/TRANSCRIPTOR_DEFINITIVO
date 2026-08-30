@@ -131,49 +131,12 @@ add_dependencies(transcriptor i18n_mo)
 target_compile_features(transcriptor PRIVATE c_std_17)
 
 # ---------------------------------------------------------------------------
-# Tests
+# Tests — descubrimiento automático (ver qa/tests/CMakeLists.txt)
 # ---------------------------------------------------------------------------
-# i18n_layout: verifica que las traducciones no desborden el layout
-# (mide el ancho de cada texto por idioma con Pango, sin ventana).
+# Cada test vive en qa/tests/<categoria>/<nombre>/test.cmake y se descubre
+# automáticamente. No añadir add_executable/add_test manual aquí.
 enable_testing()
-add_executable(i18n_layout
-    tests/i18n_layout.c
-    src/i18n.c
-)
-target_include_directories(i18n_layout PRIVATE src)
-target_compile_definitions(i18n_layout PRIVATE
-    I18N_LOCALEDIR="${CMAKE_SOURCE_DIR}/locale"
-    PO_DIR="${CMAKE_SOURCE_DIR}/po")
-target_link_libraries(i18n_layout PRIVATE PkgConfig::GTK4)
-target_compile_features(i18n_layout PRIVATE c_std_17)
-add_dependencies(i18n_layout i18n_mo)
-add_test(NAME i18n_layout COMMAND i18n_layout)
-
-# i18n_catalogs: comprueba que todo .po tiene un .mo registrado y que cada
-# idioma descubierto puede activarse y cambiarse en caliente.
-add_executable(i18n_catalogs
-    tests/i18n_catalogs.c
-    src/i18n.c
-)
-target_include_directories(i18n_catalogs PRIVATE src)
-target_compile_definitions(i18n_catalogs PRIVATE
-    I18N_LOCALEDIR="${CMAKE_SOURCE_DIR}/locale"
-    PO_DIR="${CMAKE_SOURCE_DIR}/po")
-target_link_libraries(i18n_catalogs PRIVATE PkgConfig::GTK4)
-target_compile_features(i18n_catalogs PRIVATE c_std_17)
-add_dependencies(i18n_catalogs i18n_mo)
-add_test(NAME i18n_catalogs COMMAND i18n_catalogs)
-
-# backend_test: verifica la API y la política del backend sin depender de una
-# GPU concreta. La disponibilidad de aceleradores se comprueba dinámicamente.
-add_executable(backend_test
-    tests/backend.c
-    src/backend.c
-)
-target_include_directories(backend_test PRIVATE src)
-target_link_libraries(backend_test PRIVATE PkgConfig::GTK4 whisper)
-target_compile_features(backend_test PRIVATE c_std_17)
-add_test(NAME backend_test COMMAND backend_test)
+add_subdirectory(qa/tests)
 
 target_link_libraries(transcriptor
     PRIVATE
