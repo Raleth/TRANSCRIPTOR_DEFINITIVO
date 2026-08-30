@@ -150,7 +150,7 @@ msgstr "Es läuft bereits eine Verarbeitung."
 
 #: src/gui.c src/models.c
 msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
-msgstr "Keine Dateien in der Warteschlange. Wählen Sie einen Ordner oder fügen Sie Dateien hinzu."
+msgstr "Keine Dateien in der Warteschlange. Ordner wählen oder Dateien hinzufügen."
 
 #: src/gui.c src/models.c
 msgid "Indica una carpeta de salida primero."
@@ -291,7 +291,7 @@ msgstr "Eingabe:"
 
 #: src/gui.c src/models.c
 msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
-msgstr "Keine Dateien. Wählen Sie einen Ordner oder fügen Sie Dateien hinzu."
+msgstr "Keine Dateien. Ordner wählen oder Dateien hinzufügen."
 
 #: src/gui.c src/models.c
 msgid "Salida:"
