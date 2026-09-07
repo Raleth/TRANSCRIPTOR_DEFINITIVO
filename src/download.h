@@ -19,6 +19,9 @@ gchar *download_default_dir (void);
 /* Asegura el ejecutable gestionado y devuelve una ruta recién asignada. */
 gchar *download_ensure_ytdlp (GError **error);
 
+/* Asegura el modelo VAD (Silero) y devuelve una ruta recién asignada. */
+gchar *download_ensure_vad_model (GError **error);
+
 /* Descarga una URL pública y devuelve la ruta final creada por yt-dlp. */
 gchar *download_video (const char *url, const char *output_dir,
                        GError **error);

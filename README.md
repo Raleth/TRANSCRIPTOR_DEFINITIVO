@@ -12,6 +12,7 @@ Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg
 - **Easy mode** (default): 3 Whisper models, auto-downloaded on first run and reused afterwards.
 - **Custom mode**: use any whisper.cpp `.bin` model.
 - **Multilingual UI**: discovers installed catalogs and switches the interface language at runtime, without restarting.
+- **VAD (Silero)**: silences are trimmed before transcription — no hallucinations or premature stops on long pauses. The model (885 KB) is downloaded and verified (SHA-256) automatically on first use.
 - Backend selection: standard CPU, CPU + OpenBLAS, NVIDIA CUDA, Vulkan, or automatic.
 - Backends that are not compiled, lack a driver, or are incompatible with the hardware are disabled automatically.
 
@@ -64,7 +65,10 @@ in `qa/tests/` are always compiled and executed at the end.
 `--url` can be repeated and combined with local files/folders. In the GUI there
 is a URL field to queue public videos and, in Preferences, a persistent videos
 folder (default `~/Videos/Ana-Trans`) next to a notice with the yt-dlp tool
-status (installed and its path, or pending first download). The standalone
+status (installed and its path, or pending first download). The flow is
+**continuous**: adding a URL automatically starts the download and, when it
+finishes, the transcription — no need to click Process twice. If a job is
+already running, the URL is queued and processed when it finishes. The standalone
 `yt-dlp` executable
 (Linux x86_64) is managed automatically at
 `~/.local/share/anatrans/tools/yt-dlp` and verified with SHA-256 before

@@ -16,6 +16,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* módulos del proyecto */
+#include "download.h"
+
 struct WhisperSession {
     struct whisper_context *ctx;
 };
@@ -232,6 +235,23 @@ transcribe_session_run (WhisperSession *session,
     params.print_realtime   = FALSE;
     params.print_timestamps = FALSE;
     params.print_special    = FALSE;
+    params.suppress_nst     = TRUE;  /* suprime tokens no-habla: menos alucinaciones en silencios */
+
+    /* VAD (Detección de Actividad de Voz, "el bat"): recorta los silencios
+     * antes de transcribir. Sin él, whisper alucina o termina temprano en
+     * audios con pausas largas. El modelo (885 KB) se descarga una sola vez. */
+    gchar *vad_path = NULL;
+    GError *verr = NULL;
+    vad_path = download_ensure_vad_model (&verr);
+    if (vad_path != NULL) {
+        params.vad = TRUE;
+        params.vad_model_path = vad_path;
+    } else {
+        g_print ("[anatrans] VAD no disponible (%s); se transcribirá sin VAD\n",
+                 (verr != NULL) ? verr->message : "?");
+        if (verr != NULL)
+            g_error_free (verr);
+    }
 
     ProgressPack pack = { progress_cb, progress_data };
     params.progress_callback          = whisper_progress_forward;
@@ -239,11 +259,20 @@ transcribe_session_run (WhisperSession *session,
 
     int ret = whisper_full (session->ctx, params, samples, n_samples);
     g_free (samples);
+    g_free (vad_path);
 
     if (ret != 0) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
                      "whisper falló al transcribir %s (código %d)", wav_path, ret);
         return FALSE;
+    }
+
+    /* Indicador por consola: idioma realmente usado por whisper. */
+    int lang_id = whisper_full_lang_id (session->ctx);
+    if (lang_id >= 0) {
+        const char *lang_str = whisper_lang_str (lang_id);
+        if (lang_str != NULL)
+            g_print ("[anatrans] whisper: idioma detectado: %s\n", lang_str);
     }
 
     /* Construir el documento con los segmentos. */

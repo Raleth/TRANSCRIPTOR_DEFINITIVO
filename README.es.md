@@ -12,6 +12,7 @@ Transcribe audio y video a texto usando **GTK 4**, **whisper.cpp** y **ffmpeg**.
 - **Modo sencillo** (por defecto): 3 modelos de Whisper, descargados automáticamente en el primer uso y reutilizados después.
 - **Modo personalizado**: usa cualquier modelo `.bin` de whisper.cpp.
 - **Interfaz multilingüe**: descubre los catálogos instalados y cambia el idioma de la interfaz en caliente, sin reiniciar.
+- **VAD (Silero)**: los silencios se recortan antes de transcribir — sin alucinaciones ni cortes prematuros en audios con pausas largas. El modelo (885 KB) se descarga y verifica (SHA-256) automáticamente en el primer uso.
 - Selección de backend: CPU normal, CPU + OpenBLAS, NVIDIA CUDA, Vulkan o automático.
 - Los backends no compilados, sin driver o incompatibles con el hardware se desactivan automáticamente.
 
@@ -65,6 +66,10 @@ En la GUI hay un campo de URL para encolar videos públicos y, en
 Preferencias, una carpeta de videos persistente (por defecto
 `~/Videos/Ana-Trans`) junto a un aviso con el estado de la utilidad
 `yt-dlp` (si está instalada y en qué ruta, o si falta por descargar).
+El flujo es **continuo**: al añadir una URL se inicia automáticamente la
+descarga y, al terminar, la transcripción — sin necesidad de pulsar
+Procesar dos veces. Si ya había un trabajo en curso, la URL queda en cola
+y se procesa sola al terminar.
 El ejecutable standalone de `yt-dlp` (Linux x86_64)
 se gestiona automáticamente en `~/.local/share/anatrans/tools/yt-dlp` y se
 verifica con SHA-256 antes de instalarse. Solo contenido público; sin
@@ -72,8 +77,8 @@ cookies ni autenticación. La compatibilidad con Windows es una fase futura.
 
 El progreso de `yt-dlp` (porcentaje, velocidad, ETA y errores) se muestra
 **en vivo en la consola** desde donde se lance Ana-Trans, tanto en CLI como
-en GUI; también se imprimen líneas `[anatrans]` al instalar la herramienta
-y al iniciar cada descarga.
+en GUI; también se imprimen líneas `[anatrans]` al instalar la herramienta,
+al iniciar cada descarga y con el idioma que whisper detecta en cada audio.
 
 Variables de entorno:
 

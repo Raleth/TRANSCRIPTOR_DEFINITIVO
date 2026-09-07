@@ -110,6 +110,7 @@ static void     on_backend_toggled       (GtkCheckButton *button,
                                           gpointer user_data);
 static void     schedule_config_save     (AppState *st);
 static void     update_ytdlp_status      (AppState *st);
+static gboolean start_processing         (AppState *st);
 static guint    ui_lang_code_index      (AppState *st, const char *code,
                                           guint fallback);
 
@@ -482,6 +483,11 @@ on_add_url (GtkButton *button, gpointer user_data)
     gtk_editable_set_text (GTK_EDITABLE (st->entry_url), "");
     gtk_widget_set_visible (st->list_placeholder, FALSE);
     update_file_count (st);
+
+    /* Flujo continuo: descargar y transcribir de una. Si ya hay un trabajo
+     * en curso, la URL queda en cola y se procesa al terminar. */
+    if (!controller_is_running ())
+        start_processing (st);
 }
 
 static GtkWidget *
@@ -785,9 +791,21 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
         }
 
         case CONTROLLER_EVENT_REPORT: {
+            /* descarga resuelta (éxito o fallo): retirar la URL de la cola */
+            if (g_strcmp0 (ev->phase, "descarga") == 0 &&
+                ev->file != NULL) {
+                for (guint i = 0; i < st->urls->len; i++) {
+                    if (g_strcmp0 (g_ptr_array_index (st->urls, i),
+                                   ev->file) == 0) {
+                        g_ptr_array_remove_index (st->urls, i);
+                        break;
+                    }
+                }
+                update_file_count (st);
+            }
             gchar *msg = g_strdup_printf ("[%d/%d] %s", ev->done, ev->total, ev->file);
             log_line (st, "%s -> %s", msg, ev->success ? "OK" : "ERROR");
-            if (!ev->success && ev->message != NULL && ev->message[0] != 0)
+            if (ev->message != NULL && ev->message[0] != 0)
                 log_line (st, "    %s", ev->message);
             g_free (msg);
             break;
@@ -804,6 +822,11 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             gtk_widget_set_sensitive (st->btn_process, TRUE);
             /* la instalación de yt-dlp puede haber ocurrido durante el trabajo */
             update_ytdlp_status (st);
+            /* flujo continuo: URLs añadidas mientras corría el trabajo */
+            if (st->urls->len > 0) {
+                log_line (st, "Iniciando automáticamente las URLs en cola…");
+                start_processing (st);
+            }
             break;
         }
 
@@ -873,22 +896,28 @@ on_close_request (GtkWidget *widget, gpointer user_data)
 static void
 on_process (GtkButton *button, gpointer user_data)
 {
-    AppState *st = user_data;
+    start_processing (user_data);
+}
 
+/* Construye y lanza el trabajo completo (descargas + lote local).
+ * Devuelve TRUE si el trabajo arrancó. */
+static gboolean
+start_processing (AppState *st)
+{
     if (controller_is_running ()) {
         update_status (st, t_ ("Ya hay un procesamiento en curso."));
-        return;
+        return FALSE;
     }
 
     if (st->files->len == 0 && st->urls->len == 0) {
         update_status (st, t_ ("No hay archivos ni URLs en la cola."));
-        return;
+        return FALSE;
     }
 
     const char *out_dir = gtk_editable_get_text (GTK_EDITABLE (st->entry_output));
     if (out_dir == NULL || out_dir[0] == 0) {
         update_status (st, t_ ("Indica una carpeta de salida primero."));
-        return;
+        return FALSE;
     }
 
     /* Modelo según el modo activo. */
@@ -903,14 +932,14 @@ on_process (GtkButton *button, gpointer user_data)
                                           (m != NULL) ? m->label : id);
             update_status (st, txt);
             g_free (txt);
-            return;
+            return FALSE;
         }
         model = models_path (id);
     } else {
         const char *text = gtk_editable_get_text (GTK_EDITABLE (st->entry_model));
         if (text == NULL || text[0] == 0) {
             update_status (st, t_ ("Selecciona el modelo de whisper (.bin) o define WHISPER_MODEL."));
-            return;
+            return FALSE;
         }
         model = g_strdup (text);
     }
@@ -940,7 +969,7 @@ on_process (GtkButton *button, gpointer user_data)
     gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), 0.0);
     gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), "");
 
-    log_line (st, "--- Procesamiento (ffmpeg -> whisper) ---");
+    log_line (st, "--- Procesamiento (descarga + ffmpeg -> whisper) ---");
     log_line (st, "Carpeta de salida: %s", out_dir);
     log_line (st, "Modelo whisper    : %s", model);
     log_line (st, "Idioma / Formato  : %s / %s", lang, fmt);
@@ -956,8 +985,11 @@ on_process (GtkButton *button, gpointer user_data)
     if (!controller_start (&job, on_controller_event, st)) {
         update_status (st, t_ ("No se pudo iniciar el procesamiento."));
         gtk_widget_set_sensitive (st->btn_process, TRUE);
+        g_free (model);
+        return FALSE;
     }
     g_free (model);
+    return TRUE;
 }
 
 

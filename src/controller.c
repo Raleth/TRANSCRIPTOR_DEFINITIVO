@@ -144,6 +144,9 @@ controller_worker (gpointer user_data)
             g_ptr_array_add (all, path);
             publish_event (CONTROLLER_EVENT_DOWNLOAD_PROGRESS, i + 1,
                            state->n_urls, 100, 0, path, "descargado", NULL, TRUE);
+            /* reporte de éxito: la GUI retira la URL de la cola */
+            publish_event (CONTROLLER_EVENT_REPORT, i + 1, state->n_urls,
+                           0, 0, state->urls[i], "descarga", path, TRUE);
         } else {
             publish_event (CONTROLLER_EVENT_REPORT, i + 1, state->n_urls,
                            0, 0, state->urls[i], "descarga",

@@ -23,6 +23,12 @@
 #define YTDLP_SUMS_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
 #define YTDLP_TOOL_NAME "yt-dlp"
 
+/* Modelo VAD (Silero) para separar voz de silencios: evita que whisper
+ * alucine o se pierda en pausas largas. Solo 885 KB. */
+#define VAD_MODEL_NAME "silero-v5.1.2-ggml.bin"
+#define VAD_MODEL_URL "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin"
+#define VAD_MODEL_SHA256 "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf"
+
 /* Indicadores por consola: la salida de yt-dlp (progreso, velocidad, ETA y
  * errores) se hereda del proceso, así que se ve en vivo tanto en CLI como
  * cuando la GUI se lanza desde una terminal. */
@@ -251,6 +257,71 @@ download_ensure_ytdlp (GError **error)
     g_free (dir);
     g_print ("[anatrans] yt-dlp instalado correctamente: %s\n", tool);
     return tool;
+}
+
+gchar *
+download_ensure_vad_model (GError **error)
+{
+    gchar *dir = g_build_filename (g_get_user_data_dir (), "anatrans",
+                                   "models", NULL);
+    gchar *model = g_build_filename (dir, VAD_MODEL_NAME, NULL);
+
+    if (g_file_test (model, G_FILE_TEST_IS_REGULAR)) {
+        g_free (dir);
+        return model;
+    }
+
+    g_mkdir_with_parents (dir, 0755);
+    gchar *tmp = g_strdup_printf ("%s.part", model);
+    g_print ("[anatrans] descargando modelo VAD (Silero, %s) para manejar silencios…\n",
+             "885 KB");
+    if (!fetch_file (env_or ("ANATRANS_VAD_URL", VAD_MODEL_URL), tmp, error)) {
+        g_remove (tmp);
+        g_free (tmp);
+        g_free (model);
+        g_free (dir);
+        return NULL;
+    }
+
+    /* Verificación contra el SHA-256 fijado del modelo oficial. */
+    const char *argv[] = { "sha256sum", tmp, NULL };
+    int status = 0;
+    gchar *actual_line = run_capture (argv, &status, error);
+    if (actual_line == NULL) {
+        g_remove (tmp);
+        g_free (actual_line);
+        g_free (tmp);
+        g_free (model);
+        g_free (dir);
+        return NULL;
+    }
+    gchar *actual = g_strndup (actual_line, strcspn (actual_line, " \t\n"));
+    gboolean ok = g_ascii_strcasecmp (VAD_MODEL_SHA256, actual) == 0;
+    g_free (actual_line);
+    g_free (actual);
+    if (!ok) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                     "Checksum SHA-256 inválido para el modelo VAD");
+        g_remove (tmp);
+        g_free (tmp);
+        g_free (model);
+        g_free (dir);
+        return NULL;
+    }
+
+    if (g_rename (tmp, model) != 0) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "No se pudo instalar el modelo VAD: %s", g_strerror (errno));
+        g_remove (tmp);
+        g_free (tmp);
+        g_free (model);
+        g_free (dir);
+        return NULL;
+    }
+    g_free (tmp);
+    g_free (dir);
+    g_print ("[anatrans] modelo VAD instalado: %s\n", model);
+    return model;
 }
 
 gchar *

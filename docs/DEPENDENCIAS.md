@@ -85,6 +85,14 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
   `ANATRANS_YTDLP_SUMS_URL` permiten apuntar las descargas del instalador a
   fixtures `file://` locales.
 
+### Modelo VAD Silero — [DEPENDENCIA EXTERNA EN RUNTIME]
+- `silero-v5.1.2-ggml.bin` (885 KB, HuggingFace ggml-org/whisper-vad), usado por
+  whisper.cpp 1.8.6 para recortar silencios antes de transcribir (evita
+  alucinaciones y cortes prematuros en pausas largas).
+- `download.c` lo descarga y verifica (SHA-256 fijado) a
+  `~/.local/share/anatrans/models/` en el primer uso; override con
+  `ANATRANS_VAD_URL`. Si no está disponible, se transcribe sin VAD.
+
 ### vcpkg — [HERRAMIENTA DE BUILD]
 - `vcpkg.json` declara las dependencias; `CMakePresets.json` apunta al
   toolchain; las librerías se instalan en `vcpkg_installed/` (ignorado por git).
