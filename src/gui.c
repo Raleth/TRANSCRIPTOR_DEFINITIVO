@@ -91,6 +91,8 @@ static void     update_status     (AppState *st, const char *text);
 static void     update_file_count (AppState *st);
 static void     add_row_for_path  (AppState *st, const char *path);
 static void     clear_rows        (AppState *st);
+static void     add_row_for_url   (AppState *st, const char *url);
+static void     remove_url_entry  (AppState *st, const char *url);
 static void     set_files         (AppState *st, GPtrArray *files);
 static GtkWidget *make_file_row   (AppState *st, const char *path);
 static void     update_easy_model_status (AppState *st);
@@ -480,6 +482,7 @@ on_add_url (GtkButton *button, gpointer user_data)
     }
     g_ptr_array_add (st->urls, g_strdup (url));
     log_line (st, "URL añadida: %s", url);
+    add_row_for_url (st, url);
     gtk_editable_set_text (GTK_EDITABLE (st->entry_url), "");
     gtk_widget_set_visible (st->list_placeholder, FALSE);
     update_file_count (st);
@@ -528,6 +531,85 @@ add_row_for_path (AppState *st, const char *path)
     gtk_widget_set_visible (st->list_placeholder, FALSE);
 }
 
+/* Quita una URL concreta de la cola y su fila de la lista. */
+static void
+on_remove_url_row (GtkButton *button, gpointer user_data)
+{
+    GtkWidget *row = GTK_WIDGET (user_data);
+    AppState *st = g_object_get_data (G_OBJECT (row), "state");
+    const char *url = g_object_get_data (G_OBJECT (row), "url");
+
+    remove_url_entry (st, url);
+}
+
+/* Fila de URL, igual que una fila de archivo: etiqueta + botón quitar. */
+static GtkWidget *
+make_url_row (AppState *st, const char *url)
+{
+    GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_margin_top (row, 2);
+    gtk_widget_set_margin_bottom (row, 2);
+
+    GtkWidget *label = gtk_label_new (url);
+    gtk_label_set_xalign (GTK_LABEL (label), 0.0f);
+    gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
+    gtk_label_set_single_line_mode (GTK_LABEL (label), TRUE);
+    gtk_widget_set_hexpand (label, TRUE);
+    gtk_widget_set_tooltip_text (label, url);
+
+    GtkWidget *btn = gtk_button_new_from_icon_name ("window-close-symbolic");
+    gtk_widget_set_tooltip_text (btn, "Quitar de la lista");
+
+    gtk_box_append (GTK_BOX (row), label);
+    gtk_box_append (GTK_BOX (row), btn);
+
+    g_object_set_data_full (G_OBJECT (row), "url", g_strdup (url), g_free);
+    g_object_set_data (G_OBJECT (row), "state", st);
+
+    g_signal_connect (btn, "clicked", G_CALLBACK (on_remove_url_row), row);
+    return row;
+}
+
+static void
+add_row_for_url (AppState *st, const char *url)
+{
+    GtkWidget *row = make_url_row (st, url);
+    gtk_box_append (GTK_BOX (st->list_box), row);
+    g_ptr_array_add (st->rows, row);
+    gtk_widget_set_visible (st->list_placeholder, FALSE);
+}
+
+/* Retira una URL de la cola y su fila de la lista (si existe). Se usa tanto
+ * desde el botón quitar de la fila como cuando el controlador reporta que
+ * la descarga de esa URL ya se resolvió. */
+static void
+remove_url_entry (AppState *st, const char *url)
+{
+    for (guint i = 0; i < st->urls->len; i++) {
+        if (g_strcmp0 (g_ptr_array_index (st->urls, i), url) == 0) {
+            g_ptr_array_remove_index (st->urls, i); /* free func libera */
+            break;
+        }
+    }
+
+    GtkWidget *row = NULL;
+    for (guint i = 0; i < st->rows->len; i++) {
+        GtkWidget *r = g_ptr_array_index (st->rows, i);
+        const char *row_url = g_object_get_data (G_OBJECT (r), "url");
+        if (row_url != NULL && g_strcmp0 (row_url, url) == 0) {
+            row = r;
+            g_ptr_array_remove_index (st->rows, i);
+            break;
+        }
+    }
+    if (row != NULL) {
+        gtk_box_remove (GTK_BOX (st->list_box), row);
+        gtk_widget_set_visible (st->list_placeholder,
+                                st->files->len == 0 && st->urls->len == 0);
+    }
+    update_file_count (st);
+}
+
 static void
 clear_rows (AppState *st)
 {
@@ -550,6 +632,9 @@ set_files (AppState *st, GPtrArray *files)
     clear_rows (st);
     for (guint i = 0; i < st->files->len; i++)
         add_row_for_path (st, g_ptr_array_index (st->files, i));
+    /* las URLs en cola conservan sus filas también */
+    for (guint i = 0; i < st->urls->len; i++)
+        add_row_for_url (st, g_ptr_array_index (st->urls, i));
 
     update_file_count (st);
 }
@@ -791,18 +876,11 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
         }
 
         case CONTROLLER_EVENT_REPORT: {
-            /* descarga resuelta (éxito o fallo): retirar la URL de la cola */
+            /* descarga resuelta (éxito o fallo): retirar la URL de la cola
+             * y su fila de la lista */
             if (g_strcmp0 (ev->phase, "descarga") == 0 &&
-                ev->file != NULL) {
-                for (guint i = 0; i < st->urls->len; i++) {
-                    if (g_strcmp0 (g_ptr_array_index (st->urls, i),
-                                   ev->file) == 0) {
-                        g_ptr_array_remove_index (st->urls, i);
-                        break;
-                    }
-                }
-                update_file_count (st);
-            }
+                ev->file != NULL)
+                remove_url_entry (st, ev->file);
             gchar *msg = g_strdup_printf ("[%d/%d] %s", ev->done, ev->total, ev->file);
             log_line (st, "%s -> %s", msg, ev->success ? "OK" : "ERROR");
             if (ev->message != NULL && ev->message[0] != 0)

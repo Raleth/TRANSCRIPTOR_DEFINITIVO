@@ -66,6 +66,8 @@ En la GUI hay un campo de URL para encolar videos públicos y, en
 Preferencias, una carpeta de videos persistente (por defecto
 `~/Videos/Ana-Trans`) junto a un aviso con el estado de la utilidad
 `yt-dlp` (si está instalada y en qué ruta, o si falta por descargar).
+Las URLs en cola se muestran como filas en la lista, igual que los
+archivos, y se pueden quitar una por una.
 El flujo es **continuo**: al añadir una URL se inicia automáticamente la
 descarga y, al terminar, la transcripción — sin necesidad de pulsar
 Procesar dos veces. Si ya había un trabajo en curso, la URL queda en cola

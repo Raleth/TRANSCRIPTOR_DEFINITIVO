@@ -63,7 +63,9 @@ in `qa/tests/` are always compiled and executed at the end.
 | `./transcriptor --url URL --download-dir DIR` | Same, keeping the video in DIR |
 
 `--url` can be repeated and combined with local files/folders. In the GUI there
-is a URL field to queue public videos and, in Preferences, a persistent videos
+is a URL field to queue public videos — queued URLs appear as rows in the list,
+just like files, and can be removed one by one — and, in Preferences, a
+persistent videos
 folder (default `~/Videos/Ana-Trans`) next to a notice with the yt-dlp tool
 status (installed and its path, or pending first download). The flow is
 **continuous**: adding a URL automatically starts the download and, when it
