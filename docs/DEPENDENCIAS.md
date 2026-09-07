@@ -78,6 +78,9 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 - Descarga solo contenido público HTTP/HTTPS con perfil MP4; las URLs se pasan
   por argv (nunca por shell) y las transcripciones van a la carpeta de salida
   habitual. Fase futura: soporte Windows.
+- Anclajes para pruebas (solo tests, sin uso normal): `ANATRANS_YTDLP_URL` y
+  `ANATRANS_YTDLP_SUMS_URL` permiten apuntar las descargas del instalador a
+  fixtures `file://` locales.
 
 ### vcpkg — [HERRAMIENTA DE BUILD]
 - `vcpkg.json` declara las dependencias; `CMakePresets.json` apunta al

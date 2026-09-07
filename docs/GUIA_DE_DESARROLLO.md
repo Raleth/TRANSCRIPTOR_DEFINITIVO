@@ -27,6 +27,7 @@ Más detalles (requisitos, Windows) en el `README.md`.
 | `main.c` | Arranque: decide CLI o GUI |
 | `gui.c` | Ventana GTK4: pestaña Transcripción y Preferencias |
 | `batch.c` | Escaneo/filtrado de archivos de audio/video |
+| `download.c` | yt-dlp standalone gestionado y descarga de URLs públicas |
 | `config.c` | Preferencias (env > config.ini > default) |
 | `audio.c` | Conversión a WAV con ffmpeg |
 | `transcribe.c` | Transcripción con whisper.cpp y backend elegido |

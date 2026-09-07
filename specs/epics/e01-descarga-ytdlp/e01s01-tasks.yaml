@@ -33,11 +33,11 @@ tasks:
       severity: critical
       categories: ["CLI", "Security Review", "integration"]
   - id: 4
-    description: "Pendiente: tests automatizados de instalación y checksum (SHA-256 válido, corrupto y preservación del binario anterior) con fixtures locales."
+    description: "Tests de instalación gestionada: checksum válido, checksum corrupto sin instalación parcial, fallo de red sin residuos y reutilización del binario existente (file:// fixtures sin red)."
     verify: "./test.sh --test download_install_test"
     risk: P0
     security: high
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["Security Review", "integration"]

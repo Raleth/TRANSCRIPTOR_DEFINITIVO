@@ -17,6 +17,8 @@
 #include <unistd.h>
 
 #define YTDLP_ASSET "yt-dlp_linux"
+/* URLs por defecto del canal estable; pueden sobreescribirse con
+ * ANATRANS_YTDLP_URL y ANATRANS_YTDLP_SUMS_URL (útil en pruebas con file://). */
 #define YTDLP_DOWNLOAD_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
 #define YTDLP_SUMS_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
 #define YTDLP_TOOL_NAME "yt-dlp"
@@ -82,6 +84,13 @@ managed_tool_path (void)
                              YTDLP_TOOL_NAME, NULL);
 }
 
+static const char *
+env_or (const char *name, const char *fallback)
+{
+    const char *value = g_getenv (name);
+    return (value != NULL && *value != '\0') ? value : fallback;
+}
+
 static gboolean
 run_success (const char *const *argv, GError **error)
 {
@@ -95,7 +104,7 @@ run_success (const char *const *argv, GError **error)
 static gboolean
 fetch_file (const char *url, const char *target, GError **error)
 {
-    const char *curl_argv[] = { "curl", "-fsSL", "--", url, "-o", target, NULL };
+    const char *curl_argv[] = { "curl", "-fsSL", "-o", target, "--", url, NULL };
     if (run_success (curl_argv, error))
         return TRUE;
 
@@ -105,14 +114,15 @@ fetch_file (const char *url, const char *target, GError **error)
 }
 
 static gboolean
-verify_sha256 (const char *path, const char *sums_path, GError **error)
+verify_sha256 (const char *path, const char *sums_path, const char *asset,
+               GError **error)
 {
     gchar *sums = NULL;
     gsize length = 0;
     if (!g_file_get_contents (sums_path, &sums, &length, error))
         return FALSE;
 
-    gchar *base = g_path_get_basename (path);
+    const char *base = asset;
     gchar **lines = g_strsplit (sums, "\n", -1);
     gchar *expected = NULL;
     for (guint i = 0; lines[i] != NULL; i++) {
@@ -130,7 +140,6 @@ verify_sha256 (const char *path, const char *sums_path, GError **error)
     if (expected == NULL) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
                      "SHA2-256SUMS no contiene %s", base);
-        g_free (base);
         return FALSE;
     }
 
@@ -150,7 +159,6 @@ verify_sha256 (const char *path, const char *sums_path, GError **error)
     g_free (actual_line);
     g_free (actual);
     g_free (expected);
-    g_free (base);
     return ok;
 }
 
@@ -191,9 +199,9 @@ download_ensure_ytdlp (GError **error)
 
     gchar *tmp = g_strdup_printf ("%s.part", tool);
     gchar *sums = g_strdup_printf ("%s.sums", tmp);
-    if (!fetch_file (YTDLP_DOWNLOAD_URL, tmp, error) ||
-        !fetch_file (YTDLP_SUMS_URL, sums, error) ||
-        !verify_sha256 (tmp, sums, error)) {
+    if (!fetch_file (env_or ("ANATRANS_YTDLP_URL", YTDLP_DOWNLOAD_URL), tmp, error) ||
+        !fetch_file (env_or ("ANATRANS_YTDLP_SUMS_URL", YTDLP_SUMS_URL), sums, error) ||
+        !verify_sha256 (tmp, sums, YTDLP_ASSET, error)) {
         g_remove (tmp);
         g_remove (sums);
         g_free (tmp);

@@ -30,6 +30,7 @@ reúne los archivos de entrada y quién muestra el resultado.
    │  main.c (arranque)                                       │
    │   • sin argumentos → GUI (gui.c)                         │
    │   • con rutas      → CLI (batch.c + process.c)           │
+   │   • con --url      → descarga (download.c) y luego lote  │
    └───────────────────────────────┬──────────────────────────┘
                                    │
    ┌───────────────────────────────▼──────────────────────────┐
@@ -42,6 +43,7 @@ reúne los archivos de entrada y quién muestra el resultado.
    ┌───────────────────────────────▼──────────────────────────┐
    │  controller.c — motor asíncrono (sin dependencia de GTK) │
    │   • lanza process_run_batch en un GThread                │
+   │   • descarga las URLs del trabajo (download.c) antes     │
    │   • devuelve eventos a la GUI vía g_idle_add             │
    │   • también lanza la descarga de modelos                 │
    └───────────────────────────────┬──────────────────────────┘
@@ -59,6 +61,7 @@ reúne los archivos de entrada y quién muestra el resultado.
 | Módulo | Responsabilidad | Lo usa |
 |---|---|---|
 | `batch.c` | Enumerar/filtrar/ordenar archivos de audio/video | `main.c`, `gui.c` |
+| `download.c` | yt-dlp standalone gestionado + descarga de URLs públicas | `main.c`, `controller.c` |
 | `config.c` | Preferencias: env > `config.ini` > valor por defecto | casi todos |
 | `audio.c` | Conversión a WAV con ffmpeg | `process.c` |
 | `transcribe.c` | Carga el modelo whisper y transcribe un WAV | `process.c` |

@@ -52,6 +52,16 @@ build\windows\transcriptor.exe
 | `./transcriptor` | Opens the GTK GUI |
 | `./transcriptor /path/to/folder` | Transcribes every audio/video file in the folder |
 | `./transcriptor a.mp4 b.mkv` | Transcribes the given files |
+| `./transcriptor --url URL` | Downloads a public video with yt-dlp and transcribes it |
+| `./transcriptor --url URL --download-dir DIR` | Same, keeping the video in DIR |
+
+`--url` can be repeated and combined with local files/folders. In the GUI there
+is a URL field to queue public videos and, in Preferences, a persistent videos
+folder (default `~/Videos/Ana-Trans`). The standalone `yt-dlp` executable
+(Linux x86_64) is managed automatically at
+`~/.local/share/anatrans/tools/yt-dlp` and verified with SHA-256 before
+install. Public content only; no cookies or authentication. Windows support is
+a future phase.
 
 Environment variables:
 
@@ -63,6 +73,8 @@ Environment variables:
 | `WHISPER_MODEL` | Path to a custom `.bin` model (custom mode) | — |
 | `FFMPEG_BIN` | ffmpeg executable | vcpkg build / `PATH` |
 | `TRANSCRIBE_BACKEND` | `auto`, `cpu`, `openblas`, `cuda`, or `vulkan` | `auto` |
+| `ANATRANS_DOWNLOAD_DIR` | Folder for downloaded videos | `~/Videos/Ana-Trans` |
+| `ANATRANS_YTDLP_BIN` | Alternative path to the yt-dlp executable | app-managed |
 
 Inspect backend availability:
 
