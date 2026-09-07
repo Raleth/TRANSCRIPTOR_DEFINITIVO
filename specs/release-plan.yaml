@@ -1,0 +1,20 @@
+release:
+  version: "0.2.0"
+  codename: "Videos desde Internet"
+  status: planning
+  semantic_release: true
+  bump_hint: minor
+bugs:
+  total: 0
+  fixed: 0
+  deferred: 0
+  wontfix: 0
+  registry: "specs/bugs/registry.yaml"
+epics:
+  - id: e01
+    title: "Descarga y transcripción con yt-dlp"
+    wsjf: 3.4
+    bcps: 16
+    capsule_dir: "epics/e01-descarga-ytdlp"
+    file: "epics/e01-descarga-ytdlp/epic.yaml"
+    note: "Integración externa y ejecución de binario descargado; controles de integridad incluidos desde la primera historia."

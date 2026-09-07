@@ -1,0 +1,52 @@
+core_value: "Permitir que el usuario convierta una URL pública en una transcripción sin descargar el video manualmente."
+summary: >-
+  Esta iniciativa amplía Ana-Trans para aceptar URLs públicas compatibles con
+  yt-dlp tanto en CLI como en GUI. La aplicación administrará un ejecutable
+  standalone oficial para Linux x86_64, conservará el video descargado y
+  reutilizará el flujo existente de ffmpeg, whisper.cpp y escritores de formato.
+
+  Los videos se guardarán por defecto en el directorio XDG de Videos dentro de
+  Ana-Trans. La carpeta podrá cambiarse y la GUI conservará la preferencia. Las
+  transcripciones continuarán usando la carpeta de salida que ya maneja el proyecto.
+in_scope:
+  - id: e01s01
+    outcome: "Una URL pública puede descargarse y transcribirse desde CLI, conservando el video."
+  - id: e01s02
+    outcome: "Una URL pública puede descargarse y transcribirse desde GUI sin bloquearla."
+  - id: e01s01
+    outcome: "El ejecutable yt-dlp_linux se instala de forma gestionada y con verificación SHA-256."
+  - id: e01s02
+    outcome: "El usuario puede elegir y persistir una carpeta de videos distinta de la predeterminada."
+out_of_scope:
+  - item: "Contenido autenticado, privado o restringido mediante cookies."
+    reason: "Diferido por implicar manejo de credenciales y un límite de seguridad adicional."
+  - item: "Playlists."
+    reason: "Diferido para mantener una URL equivalente a un video y acotar nombres, errores y progreso."
+  - item: "Traducción, doblaje o subtítulos incrustados."
+    reason: "No forma parte del objetivo de transcripción."
+  - item: "Selector avanzado de calidad y formatos."
+    reason: "Diferido hasta validar el perfil MP4 predeterminado con usuarios reales."
+  - item: "Actualizaciones automáticas silenciosas de yt-dlp."
+    reason: "Diferido para evitar cambios de ejecutable sin una acción visible del usuario."
+  - item: "Windows."
+    reason: "Fase futura explícita; requerirá asset, permisos, rutas y pruebas específicos de Windows."
+constraints:
+  platform: "Linux x86_64, glibc 2.17+"
+  implementation_language: "C17"
+  ui: "GTK 4; trabajo pesado fuera del hilo principal"
+  downloader: "Ejecutable standalone oficial yt-dlp_linux"
+  video_default_dir: "$XDG_VIDEOS_DIR/Ana-Trans, con fallback a ~/Videos/Ana-Trans"
+  transcript_dir: "OUTPUT_DIR/config.ini/comportamiento actual"
+  authentication: "Solo contenido público"
+success_criteria:
+  - "CLI procesa al menos una URL HTTPS pública y produce video conservado más transcripción."
+  - "GUI procesa una URL pública y permanece receptiva durante descarga y transcripción."
+  - "Una carpeta de videos elegida en GUI reaparece al reiniciar la aplicación."
+  - "Un video existente no se sobrescribe ni se descarga como copia duplicada."
+  - "Una descarga o checksum fallido no deja un ejecutable parcialmente instalado."
+  - "El procesamiento de archivos y carpetas locales continúa funcionando sin cambios."
+references:
+  - "specs/planning-context.yaml"
+  - "specs/research/yt-dlp-standalone.md"
+  - "specs/IMPACT_LATEST.md"
+  - "docs/ARQUITECTURA.md"

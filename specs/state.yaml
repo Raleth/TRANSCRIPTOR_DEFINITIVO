@@ -1,0 +1,8 @@
+active_flow: plan-work
+active_epic: e01
+active_story: e01s01
+handoff:
+  next_skill: kickoff-branch
+  status: READY_AFTER_PLAN_APPROVAL
+metrics:
+  skill_timings: {}

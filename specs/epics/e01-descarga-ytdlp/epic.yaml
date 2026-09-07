@@ -1,0 +1,22 @@
+id: e01
+title: "Descarga y transcripción con yt-dlp"
+wsjf: 3.4
+total_bcps: 16
+status: planning
+stories:
+  - id: e01s01
+    title: "Descargar y transcribir URLs públicas desde CLI"
+    bcps: 8
+    risk: P0
+    delta: ADDED
+    status: todo
+    spec: "e01s01-cli-url.md"
+    tasks: "e01s01-tasks.yaml"
+  - id: e01s02
+    title: "Descargar y transcribir URLs públicas desde GUI"
+    bcps: 8
+    risk: P0
+    delta: ADDED
+    status: todo
+    spec: "e01s02-gui-url.md"
+    tasks: "e01s02-tasks.yaml"

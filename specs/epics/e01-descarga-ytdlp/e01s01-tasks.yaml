@@ -1,0 +1,70 @@
+story_id: e01s01
+title: "Descargar y transcribir URLs públicas desde CLI"
+spec: "e01s01-cli-url.md"
+status: failing
+bcps: 8
+risk: P0
+tasks:
+  - id: 1
+    description: "Crear tests y fixtures sin red para instalación atómica, checksum, arquitectura y preservación de un binario anterior."
+    verify: "./test.sh --test download_install_test"
+    risk: P0
+    security: high
+    status: failing
+    allure:
+      severity: critical
+      categories: ["External Binary", "Security Review", "integration"]
+  - id: 2
+    description: "Crear tests del contrato argv, perfil MP4, ruta after_move, URL literal, no-overwrite y errores de yt-dlp."
+    verify: "./test.sh --test download_test"
+    risk: P0
+    security: high
+    status: failing
+    allure:
+      severity: critical
+      categories: ["Command Execution", "Security Review", "integration"]
+  - id: 3
+    description: "Implementar src/download.c y src/download.h con directorio XDG, gestión del standalone y descarga pública."
+    verify: "./test.sh --test download_test"
+    risk: P0
+    security: high
+    status: failing
+    allure:
+      severity: critical
+      categories: ["Downloader Core", "Security Review"]
+  - id: 4
+    description: "Registrar el módulo y sus tests en CMake sin añadir una biblioteca de red."
+    verify: "cmake --preset linux && cmake --build --preset linux"
+    risk: P1
+    security: low
+    status: failing
+    allure:
+      severity: high
+      categories: ["build"]
+  - id: 5
+    description: "Extender main.c con --url repetible y --download-dir, componiendo descargas y entradas locales antes de process_run_batch."
+    verify: "./test.sh --test cli_download_test"
+    risk: P0
+    security: high
+    status: failing
+    allure:
+      severity: critical
+      categories: ["CLI", "Security Review", "integration"]
+  - id: 6
+    description: "Actualizar ayuda CLI, documentación de dependencias, licencia y limitación Linux x86_64."
+    verify: "rg -q 'yt-dlp_linux' README.es.md docs/DEPENDENCIAS.md && rg -q -- '--download-dir' README.es.md"
+    risk: P3
+    security: none
+    status: failing
+    allure:
+      severity: minor
+      categories: ["documentation"]
+  - id: 7
+    description: "Demostrar que archivos locales y el conjunto completo de QA no sufren regresiones ni nuevos hallazgos de seguridad en las rutas afectadas."
+    verify: "./test.sh"
+    risk: P0
+    security: high
+    status: failing
+    allure:
+      severity: critical
+      categories: ["Regression", "Security Review"]

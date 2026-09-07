@@ -1,0 +1,36 @@
+feature_name: "Descarga y transcripción de videos con yt-dlp"
+problem_statement: >-
+  Ana-Trans solo procesa archivos locales. El usuario necesita proporcionar URLs
+  públicas compatibles con yt-dlp, conservar los videos descargados y enviarlos
+  al flujo existente de ffmpeg y whisper.cpp para obtener una transcripción.
+constraints:
+  - "Primera versión exclusiva para Linux x86_64 con glibc 2.17 o posterior."
+  - "Usar el ejecutable standalone oficial yt-dlp_linux, sin añadir Python como dependencia."
+  - "Gestionar el ejecutable dentro del directorio de datos del usuario."
+  - "Preferir salida MP4 y usar el ffmpeg ya disponible para combinar pistas."
+  - "Conservar los videos por defecto en el directorio XDG Videos/Ana-Trans."
+  - "Mantener las transcripciones en la carpeta de salida existente de Ana-Trans."
+  - "La GUI no puede ejecutar descargas ni transcripciones en el hilo principal."
+  - "No pasar URLs por un shell; usar vectores argv para evitar interpretación de comandos."
+out_of_scope:
+  - "Contenido privado, cookies, credenciales o autenticación."
+  - "Playlists y selección de elementos de una playlist."
+  - "Traducción, doblaje o subtítulos incrustados."
+  - "Perfiles avanzados de calidad o formato."
+  - "Actualización automática en segundo plano de yt-dlp."
+  - "Compatibilidad con Windows en esta entrega; queda registrada como fase futura."
+key_decisions:
+  - decision: "Aceptar cualquier sitio que yt-dlp soporte para contenido público."
+    rationale: "Evita duplicar y mantener una lista propia de extractores."
+  - decision: "Usar el canal estable y los assets oficiales yt-dlp_linux y SHA2-256SUMS."
+    rationale: "Proporciona un origen definido y permite verificar integridad antes de instalar."
+  - decision: "Guardar el ejecutable en $XDG_DATA_HOME/anatrans/tools/yt-dlp."
+    rationale: "Separa herramientas gestionadas de videos, modelos y configuración."
+  - decision: "Usar XDG Videos/Ana-Trans como destino predeterminado de videos."
+    rationale: "Es una ubicación visible y apropiada para multimedia."
+  - decision: "Guardar las transcripciones en la salida configurada actualmente."
+    rationale: "Conserva el contrato existente de OUTPUT_DIR y config.ini."
+  - decision: "Preferir bestvideo MP4 + bestaudio M4A, con fallback a best MP4 o best."
+    rationale: "Prioriza compatibilidad sin impedir descargas cuando el sitio no ofrece esa combinación."
+  - decision: "Implementar primero Linux y documentar una futura adaptación para Windows."
+    rationale: "Linux x64 es la plataforma de referencia y el preset activo del repositorio."
