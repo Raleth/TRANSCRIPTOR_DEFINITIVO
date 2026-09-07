@@ -383,3 +383,14 @@ msgstr "已下载视频 %d/%d：%s"
 #: src/gui.c
 msgid "Descargando video %d/%d: %s"
 msgstr "正在下载视频 %d/%d：%s"
+#: src/gui.c
+msgid "Herramienta de descarga (yt-dlp) ya descargada e instalada en %s"
+msgstr "下载工具（yt-dlp）已下载并安装于 %s"
+
+#: src/gui.c
+msgid "yt-dlp no está instalada; se descargará (SHA-256) en %s al usar una URL."
+msgstr "yt-dlp 尚未安装；首次使用 URL 时将自动下载（SHA-256）到 %s。"
+
+#: src/gui.c
+msgid "Usando el ejecutable de yt-dlp indicado en ANATRANS_YTDLP_BIN: %s"
+msgstr "正在使用 ANATRANS_YTDLP_BIN 指定的 yt-dlp 可执行文件：%s"

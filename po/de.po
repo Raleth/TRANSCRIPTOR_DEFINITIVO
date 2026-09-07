@@ -383,3 +383,14 @@ msgstr "Video %d/%d heruntergeladen: %s"
 #: src/gui.c
 msgid "Descargando video %d/%d: %s"
 msgstr "Video %d/%d wird heruntergeladen: %s"
+#: src/gui.c
+msgid "Herramienta de descarga (yt-dlp) ya descargada e instalada en %s"
+msgstr "Download-Tool (yt-dlp) bereits heruntergeladen und installiert unter %s"
+
+#: src/gui.c
+msgid "yt-dlp no está instalada; se descargará (SHA-256) en %s al usar una URL."
+msgstr "yt-dlp nicht installiert; sie wird (SHA-256) nach %s heruntergeladen."
+
+#: src/gui.c
+msgid "Usando el ejecutable de yt-dlp indicado en ANATRANS_YTDLP_BIN: %s"
+msgstr "Verwende die in ANATRANS_YTDLP_BIN angegebene yt-dlp-Datei: %s"

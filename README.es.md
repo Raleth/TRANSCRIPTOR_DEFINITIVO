@@ -24,24 +24,30 @@ Transcribe audio y video a texto usando **GTK 4**, **whisper.cpp** y **ffmpeg**.
 
 ## Compilación
 
-### Linux (verificado)
+Un solo comando compila y prueba. La build se crea siempre dentro de `build/`
+(`build/linux` o `build/windows`):
 
 ```sh
 git clone https://github.com/microsoft/vcpkg.git vcpkg
-cmake --preset linux
-cmake --build --preset linux
+./build.sh linux        # configura, compila y ejecuta los tests
 ./build/linux/transcriptor
 ```
 
-> La primera ejecución de `cmake` compila todas las dependencias (GTK4, ffmpeg, whisper.cpp, llama.cpp, libzip) desde vcpkg — puede tardar bastante.
-
-### Windows (sin verificar)
+Para la versión Windows (desde Windows):
 
 ```bat
-cmake --preset windows
-cmake --build --preset windows
+build.sh windows
 build\windows\transcriptor.exe
 ```
+
+Por defecto cada ejecución **borra la build anterior** (`build/<target>`) antes
+de configurar, para que no queden artefactos mezclados; las dependencias ya
+compiladas en `vcpkg_installed/` se conservan. Opciones: `--no-clean` (build
+incremental), `--no-test` (omitir ctest) y `./build.sh clean <target>` (solo
+borrar). Los tests de `qa/tests/` se compilan siempre y se ejecutan al final.
+
+> La primera ejecución compila todas las dependencias (GTK4, ffmpeg,
+> whisper.cpp, libzip) desde vcpkg — puede tardar bastante.
 
 > ⚠️ **Windows no está probado a fondo.** La auto-descarga de modelos, las rutas de datos y la GUI están pendientes de revisar. Espera fallos.
 
@@ -57,7 +63,9 @@ build\windows\transcriptor.exe
 
 En la GUI hay un campo de URL para encolar videos públicos y, en
 Preferencias, una carpeta de videos persistente (por defecto
-`~/Videos/Ana-Trans`). El ejecutable standalone de `yt-dlp` (Linux x86_64)
+`~/Videos/Ana-Trans`) junto a un aviso con el estado de la utilidad
+`yt-dlp` (si está instalada y en qué ruta, o si falta por descargar).
+El ejecutable standalone de `yt-dlp` (Linux x86_64)
 se gestiona automáticamente en `~/.local/share/anatrans/tools/yt-dlp` y se
 verifica con SHA-256 antes de instalarse. Solo contenido público; sin
 cookies ni autenticación. La compatibilidad con Windows es una fase futura.

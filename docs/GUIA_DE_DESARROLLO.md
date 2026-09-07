@@ -9,9 +9,9 @@ entender y modificar** Ana-Trans con seguridad.
 # 1) vcpkg (una sola vez; no se sube al repositorio)
 git clone https://github.com/microsoft/vcpkg.git vcpkg
 
-# 2) configurar y compilar (la 1ª vez tarda: compila GTK, ffmpeg, whisper...)
-cmake --preset linux
-cmake --build --preset linux
+# 2) configurar, compilar y probar en un solo paso
+#    (la 1ª vez tarda: compila GTK, ffmpeg, whisper...)
+./build.sh linux
 
 # 3) ejecutar
 ./build/linux/transcriptor                          # GUI
@@ -83,7 +83,7 @@ idioma base (los `msgid` son las cadenas en español) y el cambio de idioma es
    `msgstr`.
 2. Completa la cabecera del catálogo: `Language: <codigo>`,
    `X-Display-Name: <nombre propio>` y `X-Text-Direction: ltr` o `rtl`.
-3. Recompila: `cmake --build build/linux` (o `scripts/build-mo.sh`). Además del
+3. Recompila: `./build.sh linux` (o `scripts/build-mo.sh`). Además del
    catálogo `locale/<codigo>/LC_MESSAGES/transcriptor.mo`, se genera el archivo
    de metadatos `locale/<codigo>/transcriptor.lang`.
 4. Verifica: `scripts/check-i18n.sh` (metadatos, catálogos, completitud y
@@ -146,7 +146,7 @@ Reglas al añadir/mover textos de la GUI:
 
 ## Windows (estado pendiente)
 
-Existe el preset `windows` (`cmake --preset windows`), pero **no está
+Existe el objetivo `./build.sh windows` (preset `windows`), pero **no está
 verificado**. Faltan por revisar, como mínimo: el script de descarga de
 modelos (es un `.sh`), las rutas de datos (`g_get_user_data_dir()`), el
 backend de GTK y la compilación de `cleanup.c` (`#ifdef _WIN32`).

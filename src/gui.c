@@ -57,6 +57,7 @@ typedef struct {
     GtkWidget      *row_pref_easy;         /* panel del modo sencillo */
     GtkWidget      *btn_pref_download;
     GtkWidget      *label_pref_easy_status[3]; /* estado por modelo */
+    GtkWidget      *label_ytdlp_status;   /* aviso de la utilidad yt-dlp */
     guint           save_timeout_id;
 
     /* Internacionalización (cambio de idioma en caliente, i18n.h). */
@@ -108,6 +109,7 @@ static void     refresh_backend_controls (AppState *st);
 static void     on_backend_toggled       (GtkCheckButton *button,
                                           gpointer user_data);
 static void     schedule_config_save     (AppState *st);
+static void     update_ytdlp_status      (AppState *st);
 static guint    ui_lang_code_index      (AppState *st, const char *code,
                                           guint fallback);
 
@@ -315,6 +317,9 @@ apply_translations (AppState *st)
 
     for (guint i = 0; i < st->i18n_binds->len; i++)
         apply_i18n_to_bind (g_ptr_array_index (st->i18n_binds, i));
+
+    /* El aviso de yt-dlp es texto dinámico: se regenera traducido. */
+    update_ytdlp_status (st);
 
     refresh_ui_language_combo (st);
     refresh_mode_combo (st);
@@ -797,6 +802,8 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), 1.0);
             gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), t_ ("Completado"));
             gtk_widget_set_sensitive (st->btn_process, TRUE);
+            /* la instalación de yt-dlp puede haber ocurrido durante el trabajo */
+            update_ytdlp_status (st);
             break;
         }
 
@@ -1114,6 +1121,34 @@ on_pref_download_changed (GtkEditable *editable, gpointer user_data)
     const char *v = gtk_editable_get_text (editable);
     config_set_download_dir (v);
     schedule_config_save (st);
+}
+
+/* Aviso del estado de la utilidad yt-dlp (instalada, pendiente u override). */
+static void
+update_ytdlp_status (AppState *st)
+{
+    if (st->label_ytdlp_status == NULL)
+        return;
+
+    gchar *tool_path = g_build_filename (g_get_user_data_dir (), "anatrans",
+                                         "tools", "yt-dlp", NULL);
+    const char *override = g_getenv ("ANATRANS_YTDLP_BIN");
+    gchar *txt;
+
+    if (override != NULL && *override != '\0') {
+        txt = g_strdup_printf (t_ ("Usando el ejecutable de yt-dlp indicado en ANATRANS_YTDLP_BIN: %s"),
+                               override);
+    } else if (g_file_test (tool_path, G_FILE_TEST_IS_EXECUTABLE)) {
+        txt = g_strdup_printf (t_ ("Herramienta de descarga (yt-dlp) ya descargada e instalada en %s"),
+                               tool_path);
+    } else {
+        txt = g_strdup_printf (t_ ("yt-dlp aún no está instalada; se descargará (SHA-256) en %s al usar una URL por primera vez."),
+                               tool_path);
+    }
+
+    gtk_label_set_text (GTK_LABEL (st->label_ytdlp_status), txt);
+    g_free (txt);
+    g_free (tool_path);
 }
 
 static void
@@ -1536,6 +1571,14 @@ build_preferences_tab (AppState *st, GtkNotebook *notebook)
     gtk_box_append (GTK_BOX (row_dl), st->entry_pref_download);
     gtk_box_append (GTK_BOX (row_dl), btn_dl);
     gtk_box_append (GTK_BOX (pref), row_dl);
+
+    /* Aviso del estado de yt-dlp (se refresca al traducir y tras procesos). */
+    st->label_ytdlp_status = gtk_label_new ("");
+    gtk_label_set_xalign (GTK_LABEL (st->label_ytdlp_status), 0.0f);
+    gtk_label_set_wrap (GTK_LABEL (st->label_ytdlp_status), TRUE);
+    gtk_widget_add_css_class (st->label_ytdlp_status, "dim-label");
+    gtk_box_append (GTK_BOX (pref), st->label_ytdlp_status);
+    update_ytdlp_status (st);
 
     /* Idioma por defecto */
     GtkWidget *row_lang = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);

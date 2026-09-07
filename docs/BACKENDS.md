@@ -111,8 +111,7 @@ paquetes individuales a `vcpkg install`:
 ```sh
 cd /ruta/a/TRANSCRIPTOR_DEFINITIVO
 ./vcpkg/vcpkg install --triplet x64-linux --x-manifest-root=.
-cmake --preset linux
-cmake --build --preset linux
+./build.sh linux
 ```
 
 Para comprobar que OpenBLAS y el backend BLAS de ggml se instalaron:
@@ -123,13 +122,12 @@ find vcpkg_installed/x64-linux -iname '*openblas*' -o -iname '*ggml-blas*'
 ```
 
 Si el directorio de build ya existía con una configuración anterior, hay que
-reconfigurarlo. Si CMake no detecta el backend, se puede regenerar únicamente
-el build de Linux:
+reconfigurarlo. `./build.sh linux` lo borra por defecto antes de configurar;
+también se puede regenerar manualmente:
 
 ```sh
-rm -rf build/linux
-cmake --preset linux
-cmake --build --preset linux
+./build.sh clean linux
+./build.sh linux
 ```
 
 La activación se confirma buscando `GGML_USE_OPENBLAS` en

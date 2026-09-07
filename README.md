@@ -24,24 +24,30 @@ Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg
 
 ## Build
 
-### Linux (verified)
+One command configures, builds and tests. The build always lives inside
+`build/` (`build/linux` or `build/windows`):
 
 ```sh
 git clone https://github.com/microsoft/vcpkg.git vcpkg
-cmake --preset linux
-cmake --build --preset linux
+./build.sh linux        # configures, builds and runs the tests
 ./build/linux/transcriptor
 ```
 
-> The first `cmake` run compiles all dependencies (GTK4, ffmpeg, whisper.cpp, llama.cpp, libzip) from vcpkg — it can take a long time.
-
-### Windows (not verified)
+For the Windows version (from Windows):
 
 ```bat
-cmake --preset windows
-cmake --build --preset windows
+build.sh windows
 build\windows\transcriptor.exe
 ```
+
+By default every run **deletes the previous build** (`build/<target>`) before
+configuring, so no stale artifacts are mixed in; dependencies already compiled
+under `vcpkg_installed/` are kept. Options: `--no-clean` (incremental build),
+`--no-test` (skip ctest) and `./build.sh clean <target>` (delete only). Tests
+in `qa/tests/` are always compiled and executed at the end.
+
+> The first run compiles all dependencies (GTK4, ffmpeg, whisper.cpp, libzip)
+> from vcpkg — it can take a long time.
 
 > ⚠️ **Windows is not fully tested.** Model auto-download, data paths and the GUI still need to be reviewed. Expect issues.
 
@@ -57,7 +63,9 @@ build\windows\transcriptor.exe
 
 `--url` can be repeated and combined with local files/folders. In the GUI there
 is a URL field to queue public videos and, in Preferences, a persistent videos
-folder (default `~/Videos/Ana-Trans`). The standalone `yt-dlp` executable
+folder (default `~/Videos/Ana-Trans`) next to a notice with the yt-dlp tool
+status (installed and its path, or pending first download). The standalone
+`yt-dlp` executable
 (Linux x86_64) is managed automatically at
 `~/.local/share/anatrans/tools/yt-dlp` and verified with SHA-256 before
 install. Public content only; no cookies or authentication. Windows support is

@@ -383,3 +383,14 @@ msgstr "動画 %d/%d をダウンロードしました: %s"
 #: src/gui.c
 msgid "Descargando video %d/%d: %s"
 msgstr "動画 %d/%d をダウンロード中: %s"
+#: src/gui.c
+msgid "Herramienta de descarga (yt-dlp) ya descargada e instalada en %s"
+msgstr "ダウンロードツール（yt-dlp）は %s にインストール済み"
+
+#: src/gui.c
+msgid "yt-dlp no está instalada; se descargará (SHA-256) en %s al usar una URL."
+msgstr "yt-dlpは未インストールです。初回URL時に %s へダウンロードします。"
+
+#: src/gui.c
+msgid "Usando el ejecutable de yt-dlp indicado en ANATRANS_YTDLP_BIN: %s"
+msgstr "ANATRANS_YTDLP_BIN で指定された yt-dlp 実行ファイルを使用中: %s"
