@@ -22,6 +22,7 @@ G_BEGIN_DECLS
  *   TRANSCRIPT_LANG    -> idioma ("auto", "es", "en", ...)
  *   TRANSCRIPT_FORMAT  -> id del formato
  *   TRANSCRIBE_BACKEND -> "auto", "cpu", "openblas", "cuda" o "vulkan"
+ *   ANATRANS_DOWNLOAD_DIR -> carpeta de videos descargados
  *
  * Modo de modelo (preferencia):
  *   model-mode  = "custom" (el usuario elige su .bin) | "easy" (auto-descarga)
@@ -39,6 +40,7 @@ const char *config_default_output_dir (void);
 
 /* Carpeta de salida: env > config > "transcripciones". */
 const char *config_get_output_dir     (void);
+const char *config_get_download_dir   (void);
 
 /*
  * Modelo de whisper en uso: env > (según model-mode) ruta del modo sencillo
@@ -70,6 +72,7 @@ void config_set_easy_model (const char *value);
 /* Setters de las preferencias existentes. */
 void config_set_whisper_model      (const char *value);
 void config_set_output_dir         (const char *value);
+void config_set_download_dir       (const char *value);
 void config_set_transcript_lang    (const char *value);
 void config_set_transcript_format  (const char *value);
 

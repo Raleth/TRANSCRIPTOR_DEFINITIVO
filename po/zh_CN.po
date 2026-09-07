@@ -15,7 +15,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
 #: src/gui.c src/models.c
 msgid "Cargando modelo"
 msgstr "正在加载模型"
@@ -59,10 +58,6 @@ msgstr "更改将自动保存至："
 #: src/gui.c src/models.c
 msgid "Listo."
 msgstr "就绪。"
-
-#: src/gui.c src/models.c
-msgid "%u archivo(s) en cola."
-msgstr "%u 个文件已排队。"
 
 #: src/gui.c src/models.c
 msgid "Seleccionar carpeta de entrada"
@@ -147,10 +142,6 @@ msgstr "正在处理中，请稍候。"
 #: src/gui.c src/models.c
 msgid "Ya hay un procesamiento en curso."
 msgstr "已有任务正在处理中。"
-
-#: src/gui.c src/models.c
-msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
-msgstr "队列中没有文件。请选择文件夹或添加文件。"
 
 #: src/gui.c src/models.c
 msgid "Indica una carpeta de salida primero."
@@ -348,3 +339,47 @@ msgstr "质量与速度的良好平衡；约 1.5 GB。"
 #: src/gui.c src/models.c
 msgid "El más veloz y ligero; algo menos preciso; ~0.5 GB."
 msgstr "最快最轻；精度略低；约 0.5 GB。"
+
+#: src/gui.c
+msgid "URL de un video público (http/https)"
+msgstr "公开视频的 URL（http/https）"
+
+#: src/gui.c
+msgid "Añadir URL"
+msgstr "添加 URL"
+
+#: src/gui.c
+msgid "URL:"
+msgstr "URL:"
+
+#: src/gui.c
+msgid "Carpeta donde conservar los videos descargados"
+msgstr "保存已下载视频的文件夹"
+
+#: src/gui.c
+msgid "Carpeta de videos:"
+msgstr "视频文件夹："
+
+#: src/gui.c
+msgid "Seleccionar carpeta de videos"
+msgstr "选择视频文件夹"
+
+#: src/gui.c
+msgid "Indica una URL HTTP o HTTPS válida."
+msgstr "请输入有效的 HTTP 或 HTTPS URL。"
+
+#: src/gui.c
+msgid "No hay archivos ni URLs en la cola."
+msgstr "队列中没有文件或 URL。"
+
+#: src/gui.c
+msgid "%u elemento(s) en cola."
+msgstr "队列中有 %u 个项目。"
+
+#: src/gui.c
+msgid "Video %d/%d descargado: %s"
+msgstr "已下载视频 %d/%d：%s"
+
+#: src/gui.c
+msgid "Descargando video %d/%d: %s"
+msgstr "正在下载视频 %d/%d：%s"

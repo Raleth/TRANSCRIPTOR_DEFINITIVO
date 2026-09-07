@@ -1,0 +1,265 @@
+/* ============================================================================
+ * download.c — gestión de yt-dlp standalone y descarga de videos públicos.
+ *
+ * [PROYECTO]    Ana-Trans: resuelve URL -> ruta local para el pipeline.
+ * [DEPENDENCIA] yt-dlp standalone oficial, GLib, curl o wget.
+ * ========================================================================== */
+
+#include "download.h"
+
+#include "config.h"
+
+#include <errno.h>
+#include <glib/gstdio.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define YTDLP_ASSET "yt-dlp_linux"
+#define YTDLP_DOWNLOAD_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+#define YTDLP_SUMS_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
+#define YTDLP_TOOL_NAME "yt-dlp"
+
+static gchar *
+run_capture (const char *const *argv, int *status, GError **error)
+{
+    gchar *stdout_buf = NULL;
+    gchar *stderr_buf = NULL;
+    gboolean ok = g_spawn_sync (NULL, (gchar **) argv, NULL,
+                                G_SPAWN_SEARCH_PATH,
+                                NULL, NULL, &stdout_buf, &stderr_buf,
+                                status, error);
+    if (!ok) {
+        g_free (stdout_buf);
+        g_free (stderr_buf);
+        return NULL;
+    }
+    if (*status != 0) {
+        gchar *detail = stderr_buf != NULL ? g_strstrip (stderr_buf) : NULL;
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "Falló %s%s%s", argv[0],
+                     detail != NULL && *detail != '\0' ? ": " : "",
+                     detail != NULL ? detail : "");
+        g_free (stdout_buf);
+        g_free (stderr_buf);
+        return NULL;
+    }
+    g_free (stderr_buf);
+    return stdout_buf;
+}
+
+static gchar *
+run_downloader (const char *const *argv, GError **error)
+{
+    int status = 0;
+    gchar *output = run_capture (argv, &status, error);
+    if (output == NULL)
+        return NULL;
+
+    gchar *line = g_strrstr (output, "\n");
+    if (line != NULL && line[1] != '\0')
+        line++;
+    else
+        line = output;
+    g_strstrip (line);
+    if (*line == '\0') {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "yt-dlp no informó la ruta descargada");
+        g_free (output);
+        return NULL;
+    }
+
+    gchar *path = g_strdup (line);
+    g_free (output);
+    return path;
+}
+
+static gchar *
+managed_tool_path (void)
+{
+    return g_build_filename (g_get_user_data_dir (), "anatrans", "tools",
+                             YTDLP_TOOL_NAME, NULL);
+}
+
+static gboolean
+run_success (const char *const *argv, GError **error)
+{
+    gchar *output = NULL;
+    int status = 0;
+    output = run_capture (argv, &status, error);
+    g_free (output);
+    return output != NULL || status == 0;
+}
+
+static gboolean
+fetch_file (const char *url, const char *target, GError **error)
+{
+    const char *curl_argv[] = { "curl", "-fsSL", "--", url, "-o", target, NULL };
+    if (run_success (curl_argv, error))
+        return TRUE;
+
+    g_clear_error (error);
+    const char *wget_argv[] = { "wget", "-q", "-O", target, "--", url, NULL };
+    return run_success (wget_argv, error);
+}
+
+static gboolean
+verify_sha256 (const char *path, const char *sums_path, GError **error)
+{
+    gchar *sums = NULL;
+    gsize length = 0;
+    if (!g_file_get_contents (sums_path, &sums, &length, error))
+        return FALSE;
+
+    gchar *base = g_path_get_basename (path);
+    gchar **lines = g_strsplit (sums, "\n", -1);
+    gchar *expected = NULL;
+    for (guint i = 0; lines[i] != NULL; i++) {
+        gchar *line = g_strstrip (lines[i]);
+        if (!g_str_has_suffix (line, base))
+            continue;
+        gsize hash_len = strcspn (line, " \t");
+        if (hash_len > 0)
+            expected = g_strndup (line, hash_len);
+        break;
+    }
+    g_strfreev (lines);
+    g_free (sums);
+
+    if (expected == NULL) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                     "SHA2-256SUMS no contiene %s", base);
+        g_free (base);
+        return FALSE;
+    }
+
+    const char *argv[] = { "sha256sum", path, NULL };
+    int status = 0;
+    gchar *actual_line = run_capture (argv, &status, error);
+    if (actual_line == NULL) {
+        g_free (expected);
+        g_free (base);
+        return FALSE;
+    }
+    gchar *actual = g_strndup (actual_line, strcspn (actual_line, " \t\n"));
+    gboolean ok = g_ascii_strcasecmp (expected, actual) == 0;
+    if (!ok)
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                     "Checksum SHA-256 inválido para %s", base);
+    g_free (actual_line);
+    g_free (actual);
+    g_free (expected);
+    g_free (base);
+    return ok;
+}
+
+gboolean
+download_url_is_valid (const char *url)
+{
+    return url != NULL &&
+           (g_str_has_prefix (url, "http://") ||
+            g_str_has_prefix (url, "https://"));
+}
+
+gchar *
+download_default_dir (void)
+{
+    const char *configured = config_get_download_dir ();
+    return g_strdup (configured);
+}
+
+gchar *
+download_ensure_ytdlp (GError **error)
+{
+    const char *override = g_getenv ("ANATRANS_YTDLP_BIN");
+    if (override != NULL && *override != '\0')
+        return g_strdup (override);
+
+    gchar *tool = managed_tool_path ();
+    if (g_file_test (tool, G_FILE_TEST_IS_EXECUTABLE))
+        return tool;
+
+    gchar *dir = g_path_get_dirname (tool);
+    if (g_mkdir_with_parents (dir, 0755) != 0) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "No se pudo crear la carpeta de yt-dlp: %s", dir);
+        g_free (dir);
+        g_free (tool);
+        return NULL;
+    }
+
+    gchar *tmp = g_strdup_printf ("%s.part", tool);
+    gchar *sums = g_strdup_printf ("%s.sums", tmp);
+    if (!fetch_file (YTDLP_DOWNLOAD_URL, tmp, error) ||
+        !fetch_file (YTDLP_SUMS_URL, sums, error) ||
+        !verify_sha256 (tmp, sums, error)) {
+        g_remove (tmp);
+        g_remove (sums);
+        g_free (tmp);
+        g_free (sums);
+        g_free (dir);
+        g_free (tool);
+        return NULL;
+    }
+
+    if (chmod (tmp, 0755) != 0 || g_rename (tmp, tool) != 0) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "No se pudo instalar yt-dlp: %s", g_strerror (errno));
+        g_remove (tmp);
+        g_remove (sums);
+        g_free (tmp);
+        g_free (sums);
+        g_free (dir);
+        g_free (tool);
+        return NULL;
+    }
+    g_remove (sums);
+    g_free (tmp);
+    g_free (sums);
+    g_free (dir);
+    return tool;
+}
+
+gchar *
+download_video (const char *url, const char *output_dir, GError **error)
+{
+    if (!download_url_is_valid (url)) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                     "Solo se aceptan URLs HTTP o HTTPS");
+        return NULL;
+    }
+    if (output_dir == NULL || *output_dir == '\0') {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
+                     "No se indicó la carpeta de descarga");
+        return NULL;
+    }
+    if (g_mkdir_with_parents (output_dir, 0755) != 0) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "No se pudo crear la carpeta de descarga: %s", output_dir);
+        return NULL;
+    }
+
+    gchar *tool = download_ensure_ytdlp (error);
+    if (tool == NULL)
+        return NULL;
+
+    gchar *template = g_build_filename (output_dir,
+                                         "%(title).180B [%(id)s].%(ext)s", NULL);
+    const char *argv[] = {
+        tool, "--no-playlist", "--no-overwrites", "--newline",
+        "--print", "after_move:filepath",
+        "-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+        "--merge-output-format", "mp4", "-o", template, "--", url, NULL,
+    };
+    gchar *path = run_downloader (argv, error);
+    if (path != NULL && !g_file_test (path, G_FILE_TEST_IS_REGULAR)) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_NOENT,
+                     "yt-dlp informó un archivo inexistente: %s", path);
+        g_free (path);
+        path = NULL;
+    }
+    g_free (template);
+    g_free (tool);
+    return path;
+}

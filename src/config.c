@@ -19,6 +19,7 @@
 /* Valores cacheados del archivo de configuración. */
 static gchar *cfg_whisper_model  = NULL;
 static gchar *cfg_output_dir     = NULL;
+static gchar *cfg_download_dir   = NULL;
 static gchar *cfg_transcript_lang = NULL;
 static gchar *cfg_transcript_format = NULL;
 static gchar *cfg_transcription_backend = NULL;
@@ -54,6 +55,7 @@ config_ensure (void)
     /* cachear valores presentes */
     cfg_whisper_model   = g_key_file_get_string (keyfile, CONFIG_GROUP, "whisper-model", NULL);
     cfg_output_dir      = g_key_file_get_string (keyfile, CONFIG_GROUP, "output-dir", NULL);
+    cfg_download_dir    = g_key_file_get_string (keyfile, CONFIG_GROUP, "download-dir", NULL);
     cfg_transcript_lang = g_key_file_get_string (keyfile, CONFIG_GROUP, "transcript-lang", NULL);
     cfg_transcript_format = g_key_file_get_string (keyfile, CONFIG_GROUP, "transcript-format", NULL);
     cfg_transcription_backend = g_key_file_get_string (keyfile, CONFIG_GROUP, "transcription-backend", NULL);
@@ -90,6 +92,25 @@ config_get_output_dir (void)
     config_ensure ();
     return (cfg_output_dir != NULL && *cfg_output_dir != '\0')
                ? cfg_output_dir : config_default_output_dir ();
+}
+
+const char *
+config_get_download_dir (void)
+{
+    const char *env = g_getenv ("ANATRANS_DOWNLOAD_DIR");
+    if (env != NULL && *env != '\0')
+        return env;
+    config_ensure ();
+    if (cfg_download_dir != NULL && *cfg_download_dir != '\0')
+        return cfg_download_dir;
+
+    const char *videos = g_get_user_special_dir (G_USER_DIRECTORY_VIDEOS);
+    static gchar *default_dir = NULL;
+    g_free (default_dir);
+    default_dir = g_build_filename ((videos != NULL && *videos != '\0')
+                                        ? videos : g_get_home_dir (),
+                                    "Ana-Trans", NULL);
+    return default_dir;
 }
 
 const char *
@@ -191,6 +212,15 @@ config_set_output_dir (const char *value)
     g_free (cfg_output_dir);
     cfg_output_dir = g_strdup (value != NULL ? value : "");
     g_key_file_set_string (keyfile, CONFIG_GROUP, "output-dir", cfg_output_dir);
+}
+
+void
+config_set_download_dir (const char *value)
+{
+    config_ensure ();
+    g_free (cfg_download_dir);
+    cfg_download_dir = g_strdup (value != NULL ? value : "");
+    g_key_file_set_string (keyfile, CONFIG_GROUP, "download-dir", cfg_download_dir);
 }
 
 void

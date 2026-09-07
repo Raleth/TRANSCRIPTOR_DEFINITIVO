@@ -9,6 +9,8 @@
 #include "controller.h"
 
 /* módulos del proyecto */
+#include "config.h"
+#include "download.h"
 #include "formats.h"
 #include "models.h"
 #include "process.h"
@@ -21,6 +23,9 @@ typedef struct {
     gboolean          running;
     char            **files;
     int               n_files;
+    char            **urls;
+    int               n_urls;
+    char             *download_dir;
     char             *output_dir;
     char             *model_path;
     char             *language;
@@ -125,9 +130,31 @@ static gpointer
 controller_worker (gpointer user_data)
 {
     const FormatWriter *writer = formats_from_string (state->format_id);
+    GPtrArray *all = g_ptr_array_new_with_free_func (g_free);
 
-    int ok = process_run_batch ((const char *const *) state->files,
-                                state->n_files,
+    for (int i = 0; i < state->n_files; i++)
+        g_ptr_array_add (all, g_strdup (state->files[i]));
+
+    for (int i = 0; i < state->n_urls; i++) {
+        publish_event (CONTROLLER_EVENT_DOWNLOAD_PROGRESS, i, state->n_urls,
+                       0, 0, state->urls[i], "descargando", NULL, FALSE);
+        GError *err = NULL;
+        gchar *path = download_video (state->urls[i], state->download_dir, &err);
+        if (path != NULL) {
+            g_ptr_array_add (all, path);
+            publish_event (CONTROLLER_EVENT_DOWNLOAD_PROGRESS, i + 1,
+                           state->n_urls, 100, 0, path, "descargado", NULL, TRUE);
+        } else {
+            publish_event (CONTROLLER_EVENT_REPORT, i + 1, state->n_urls,
+                           0, 0, state->urls[i], "descarga",
+                           err != NULL ? err->message : "error de descarga", FALSE);
+            if (err != NULL)
+                g_error_free (err);
+        }
+    }
+
+    int ok = process_run_batch ((const char *const *) all->pdata,
+                                (int) all->len,
                                 state->output_dir,
                                 state->model_path,
                                 backend_from_string (state->backend_id),
@@ -138,8 +165,9 @@ controller_worker (gpointer user_data)
                                 state);
 
     /* último evento: finalización (la limpieza la hace dispatch_idle) */
-    publish_event (CONTROLLER_EVENT_FINISHED, 0, state->n_files, 0, ok,
+    publish_event (CONTROLLER_EVENT_FINISHED, 0, (int) all->len, 0, ok,
                    NULL, NULL, NULL, FALSE);
+    g_ptr_array_free (all, TRUE);
     return NULL;
 }
 
@@ -235,6 +263,10 @@ controller_finish_locked (void)
     for (int i = 0; i < state->n_files; i++)
         g_free (state->files[i]);
     g_free (state->files);
+    for (int i = 0; i < state->n_urls; i++)
+        g_free (state->urls[i]);
+    g_free (state->urls);
+    g_free (state->download_dir);
     g_free (state->output_dir);
     g_free (state->model_path);
     g_free (state->language);
@@ -242,12 +274,15 @@ controller_finish_locked (void)
     g_free (state->backend_id);
     g_clear_pointer (&state->download_model_id, g_free);
     state->files      = NULL;
+    state->urls       = NULL;
+    state->download_dir = NULL;
     state->output_dir = NULL;
     state->model_path = NULL;
     state->language   = NULL;
     state->format_id  = NULL;
     state->backend_id = NULL;
     state->n_files    = 0;
+    state->n_urls     = 0;
     state->running    = FALSE;
     state->event_cb   = NULL;
     state->user_data  = NULL;
@@ -259,8 +294,8 @@ controller_start (const ControllerJob *job, ControllerEventCb event_cb,
 {
     controller_init ();
 
-    if (job == NULL || job->files == NULL || job->n_files <= 0 ||
-        job->output_dir == NULL || job->model_path == NULL)
+    if (job == NULL || job->output_dir == NULL || job->model_path == NULL ||
+        (job->n_files <= 0 && job->n_urls <= 0))
         return FALSE;
     if (state->running)
         return FALSE;
@@ -271,6 +306,13 @@ controller_start (const ControllerJob *job, ControllerEventCb event_cb,
     for (int i = 0; i < job->n_files; i++)
         state->files[i] = g_strdup (job->files[i]);
     state->n_files     = job->n_files;
+    state->urls        = g_new0 (gchar *, (gsize) job->n_urls);
+    for (int i = 0; i < job->n_urls; i++)
+        state->urls[i] = g_strdup (job->urls[i]);
+    state->n_urls      = job->n_urls;
+    state->download_dir = g_strdup ((job->download_dir != NULL)
+                                        ? job->download_dir
+                                        : config_get_download_dir ());
     state->output_dir  = g_strdup (job->output_dir);
     state->model_path  = g_strdup (job->model_path);
     state->language    = g_strdup ((job->language != NULL) ? job->language : "auto");

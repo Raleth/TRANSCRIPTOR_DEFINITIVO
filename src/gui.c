@@ -12,6 +12,7 @@
 #include "batch.h"
 #include "config.h"
 #include "controller.h"
+#include "download.h"
 #include "formats.h"
 #include "i18n.h"
 #include "models.h"
@@ -29,6 +30,7 @@
 typedef struct {
     GtkWidget      *window;
     GtkWidget      *entry_input;
+    GtkWidget      *entry_url;
     GtkWidget      *entry_output;
     GtkWidget      *entry_model;
     GtkWidget      *combo_lang;
@@ -44,6 +46,7 @@ typedef struct {
     /* Preferencias (pestaña con guardado automático). */
     GtkWidget      *entry_pref_model;
     GtkWidget      *entry_pref_output;
+    GtkWidget      *entry_pref_download;
     GtkWidget      *combo_pref_lang;
     GtkWidget      *combo_pref_format;
     GtkWidget      *pref_backend_box;
@@ -69,6 +72,7 @@ typedef struct {
     GtkWidget      *list_placeholder; /* etiqueta mostrada cuando no hay nada  */
     GPtrArray      *rows;             /* GtkWidget* filas de la lista         */
     GPtrArray      *files;            /* gchar* rutas absolutas (free func)   */
+    GPtrArray      *urls;             /* gchar* URLs públicas (free func)     */
 
     GtkWidget      *progress;
     GtkWidget      *label_status;
@@ -402,7 +406,8 @@ update_status (AppState *st, const char *text)
 static void
 update_file_count (AppState *st)
 {
-    gchar *msg = g_strdup_printf (t_ ("%u archivo(s) en cola."), st->files->len);
+    gchar *msg = g_strdup_printf (t_ ("%u elemento(s) en cola."),
+                                   st->files->len + st->urls->len);
     update_status (st, msg);
     g_free (msg);
 }
@@ -452,7 +457,25 @@ on_remove_row (GtkButton *button, gpointer user_data)
     }
 
     gtk_box_remove (GTK_BOX (st->list_box), row);
-    gtk_widget_set_visible (st->list_placeholder, st->files->len == 0);
+    gtk_widget_set_visible (st->list_placeholder,
+                            st->files->len == 0 && st->urls->len == 0);
+    update_file_count (st);
+}
+
+/* Añade a la cola la URL escrita en el campo de entrada. */
+static void
+on_add_url (GtkButton *button, gpointer user_data)
+{
+    AppState *st = user_data;
+    const char *url = gtk_editable_get_text (GTK_EDITABLE (st->entry_url));
+    if (!download_url_is_valid (url)) {
+        update_status (st, t_ ("Indica una URL HTTP o HTTPS válida."));
+        return;
+    }
+    g_ptr_array_add (st->urls, g_strdup (url));
+    log_line (st, "URL añadida: %s", url);
+    gtk_editable_set_text (GTK_EDITABLE (st->entry_url), "");
+    gtk_widget_set_visible (st->list_placeholder, FALSE);
     update_file_count (st);
 }
 
@@ -739,6 +762,23 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             break;
         }
 
+        case CONTROLLER_EVENT_DOWNLOAD_PROGRESS: {
+            gboolean done_ok = g_strcmp0 (ev->phase, "descargado") == 0;
+            gchar *txt = g_strdup_printf (
+                done_ok ? t_ ("Video %d/%d descargado: %s")
+                        : t_ ("Descargando video %d/%d: %s"),
+                ev->done, ev->total,
+                (ev->file != NULL) ? ev->file : "?");
+            update_status (st, txt);
+            gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
+            gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
+                                           (ev->total > 0)
+                                               ? (double) ev->done / ev->total
+                                               : 0.0);
+            g_free (txt);
+            break;
+        }
+
         case CONTROLLER_EVENT_REPORT: {
             gchar *msg = g_strdup_printf ("[%d/%d] %s", ev->done, ev->total, ev->file);
             log_line (st, "%s -> %s", msg, ev->success ? "OK" : "ERROR");
@@ -833,8 +873,8 @@ on_process (GtkButton *button, gpointer user_data)
         return;
     }
 
-    if (st->files->len == 0) {
-        update_status (st, t_ ("No hay archivos en la cola. Selecciona una carpeta o agrega archivos."));
+    if (st->files->len == 0 && st->urls->len == 0) {
+        update_status (st, t_ ("No hay archivos ni URLs en la cola."));
         return;
     }
 
@@ -879,6 +919,9 @@ on_process (GtkButton *button, gpointer user_data)
     ControllerJob job = {
         .files      = (char **) st->files->pdata,
         .n_files    = (int) st->files->len,
+        .urls       = (char **) st->urls->pdata,
+        .n_urls     = (int) st->urls->len,
+        .download_dir = (char *) config_get_download_dir (),
         .output_dir = (char *) out_dir,
         .model_path = (char *) model,
         .language   = (char *) lang,
@@ -899,6 +942,7 @@ on_process (GtkButton *button, gpointer user_data)
               backend_to_string (backend_resolve (backend_from_string (
                   config_get_transcription_backend ()))));
     log_line (st, "Archivos en cola  : %d", job.n_files);
+    log_line (st, "URLs en cola      : %d", job.n_urls);
 
     update_status (st, t_ ("Procesando…"));
 
@@ -918,6 +962,7 @@ on_clear (GtkButton *button, gpointer user_data)
     AppState *st = user_data;
 
     g_ptr_array_set_size (st->files, 0);
+    g_ptr_array_set_size (st->urls, 0);
     clear_rows (st);
     log_line (st, "Lista vaciada.");
     update_status (st, t_ ("Lista vaciada."));
@@ -1060,6 +1105,41 @@ on_pick_pref_model (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar modelo de whisper (.bin)"));
     gtk_file_dialog_open (dlg, GTK_WINDOW (st->window), NULL,
                           on_pref_model_finish, st);
+}
+
+static void
+on_pref_download_changed (GtkEditable *editable, gpointer user_data)
+{
+    AppState *st = user_data;
+    const char *v = gtk_editable_get_text (editable);
+    config_set_download_dir (v);
+    schedule_config_save (st);
+}
+
+static void
+on_pref_download_finish (GObject *source, GAsyncResult *res, gpointer user_data)
+{
+    AppState *st = user_data;
+    GError *err = NULL;
+    GFile *folder = gtk_file_dialog_select_folder_finish (GTK_FILE_DIALOG (source),
+                                                          res, &err);
+    if (handle_dialog_error (st, err, "seleccionar carpeta de videos"))
+        return;
+
+    gchar *path = g_file_get_path (folder);
+    g_object_unref (folder);
+    gtk_editable_set_text (GTK_EDITABLE (st->entry_pref_download), path);
+    g_free (path);
+}
+
+static void
+on_pick_pref_download (GtkButton *button, gpointer user_data)
+{
+    AppState *st = user_data;
+    GtkFileDialog *dlg = gtk_file_dialog_new ();
+    gtk_file_dialog_set_title (dlg, t_ ("Seleccionar carpeta de videos"));
+    gtk_file_dialog_select_folder (dlg, GTK_WINDOW (st->window), NULL,
+                                   on_pref_download_finish, st);
 }
 
 static void
@@ -1438,6 +1518,25 @@ build_preferences_tab (AppState *st, GtkNotebook *notebook)
     gtk_box_append (GTK_BOX (row_out), btn_out);
     gtk_box_append (GTK_BOX (pref), row_out);
 
+    /* Carpeta de videos descargados (yt-dlp) */
+    GtkWidget *row_dl = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+    st->entry_pref_download = gtk_entry_new ();
+    gtk_widget_set_hexpand (st->entry_pref_download, TRUE);
+    i18n_bind (st, st->entry_pref_download, I18N_KIND_PLACEHOLDER,
+               "Carpeta donde conservar los videos descargados");
+    gtk_editable_set_text (GTK_EDITABLE (st->entry_pref_download),
+                           config_get_download_dir ());
+    g_signal_connect (st->entry_pref_download, "changed",
+                      G_CALLBACK (on_pref_download_changed), st);
+    GtkWidget *btn_dl = gtk_button_new_with_label ("…");
+    g_signal_connect (btn_dl, "clicked", G_CALLBACK (on_pick_pref_download), st);
+    GtkWidget *label_dl = gtk_label_new ("Carpeta de videos:");
+    i18n_bind (st, label_dl, I18N_KIND_LABEL, "Carpeta de videos:");
+    gtk_box_append (GTK_BOX (row_dl), label_dl);
+    gtk_box_append (GTK_BOX (row_dl), st->entry_pref_download);
+    gtk_box_append (GTK_BOX (row_dl), btn_dl);
+    gtk_box_append (GTK_BOX (pref), row_dl);
+
     /* Idioma por defecto */
     GtkWidget *row_lang = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
     GtkStringList *langs =
@@ -1560,6 +1659,24 @@ build_ui (AppState *st, GtkApplication *app)
     gtk_box_append (GTK_BOX (row_in), btn_folder);
     gtk_box_append (GTK_BOX (row_in), btn_files);
     gtk_box_append (GTK_BOX (root), row_in);
+
+    /* ---- Entrada de URL ------------------------------------------------- */
+    GtkWidget *row_url = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+    st->entry_url = gtk_entry_new ();
+    gtk_widget_set_hexpand (st->entry_url, TRUE);
+    i18n_bind (st, st->entry_url, I18N_KIND_PLACEHOLDER,
+               "URL de un video público (http/https)");
+    GtkWidget *btn_url = gtk_button_new_with_label ("Añadir URL");
+    i18n_bind (st, btn_url, I18N_KIND_BUTTON, "Añadir URL");
+    g_signal_connect (btn_url, "clicked", G_CALLBACK (on_add_url), st);
+    g_signal_connect (st->entry_url, "activate", G_CALLBACK (on_add_url), st);
+
+    GtkWidget *label_url = gtk_label_new ("URL:");
+    i18n_bind (st, label_url, I18N_KIND_LABEL, "URL:");
+    gtk_box_append (GTK_BOX (row_url), label_url);
+    gtk_box_append (GTK_BOX (row_url), st->entry_url);
+    gtk_box_append (GTK_BOX (row_url), btn_url);
+    gtk_box_append (GTK_BOX (root), row_url);
 
     /* ---- Lista de archivos --------------------------------------------- */
     st->list_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
@@ -1765,6 +1882,8 @@ on_window_destroy (GtkWidget *widget, gpointer user_data)
 
     if (st->files != NULL)
         g_ptr_array_free (st->files, TRUE);
+    if (st->urls != NULL)
+        g_ptr_array_free (st->urls, TRUE);
     if (st->rows != NULL)
         g_ptr_array_free (st->rows, TRUE);
     g_free (st);
@@ -1775,6 +1894,7 @@ gui_activate (GtkApplication *app)
 {
     AppState *st = g_new0 (AppState, 1);
     st->files = g_ptr_array_new_with_free_func (g_free);
+    st->urls  = g_ptr_array_new_with_free_func (g_free);
     st->rows  = g_ptr_array_new ();
     st->i18n_binds = g_ptr_array_new_with_free_func (free_i18n_bind);
 

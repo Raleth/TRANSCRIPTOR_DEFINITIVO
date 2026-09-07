@@ -17,6 +17,7 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 | **OpenBLAS/BLAS** | Operaciones lineales aceleradas en CPU | Backend `openblas` opcional | `backend.c` | feature `ggml[blas]` |
 | **CUDA/cuBLAS** | Runtime y librerías NVIDIA | Backend `cuda` opcional | `backend.c`, `transcribe.c` | feature `whisper-cpp[cuda]` |
 | **Vulkan** | API y driver multiplataforma de GPU | Backend `vulkan` opcional | `backend.c`, `transcribe.c` | feature `whisper-cpp[vulkan]` |
+| **yt-dlp** (standalone) | Descarga de videos desde URLs públicas | `download.c`, `download.h` | binario externo gestionado en runtime (Linux x86_64) |
 | **llama.cpp** | Infraestructura de modelos LLM en C/C++ | **No se usa en el código fuente** | — | vcpkg (port `llama-cpp`) |
 | **libzip** | Biblioteca para crear/leer archivos ZIP | Generar documentos DOCX | `fmt_docx.c` | vcpkg (port `libzip`) |
 | **cairo + Pango** | Dibujo 2D y renderizado de texto UTF-8 | Generar PDF | `fmt_pdf.c` | llegan con GTK |
@@ -67,6 +68,16 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
   `ffmpeg -y -loglevel error -i <entrada> -ar 16000 -ac 1 -c:a pcm_s16le <wav>`.
 - La ruta del binario la resuelve `config_get_ffmpeg_bin()` (`config.c`):
   `$FFMPEG_BIN` → binario compilado por vcpkg → `PATH`.
+
+### yt-dlp — [DEPENDENCIA EXTERNA EN RUNTIME]
+- Ejecutable **standalone** oficial (`yt-dlp_linux`, Linux x86_64, glibc 2.17+);
+  no se enlaza ni se incluye en el repositorio.
+- `download.c` lo instala bajo `$XDG_DATA_HOME/anatrans/tools/yt-dlp`, verificando
+  el SHA-256 publicado en `SHA2-256SUMS` del mismo release antes del reemplazo
+  atómico. Override manual con `$ANATRANS_YTDLP_BIN`.
+- Descarga solo contenido público HTTP/HTTPS con perfil MP4; las URLs se pasan
+  por argv (nunca por shell) y las transcripciones van a la carpeta de salida
+  habitual. Fase futura: soporte Windows.
 
 ### vcpkg — [HERRAMIENTA DE BUILD]
 - `vcpkg.json` declara las dependencias; `CMakePresets.json` apunta al

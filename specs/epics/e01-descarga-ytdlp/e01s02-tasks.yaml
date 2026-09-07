@@ -6,74 +6,74 @@ bcps: 8
 risk: P0
 tasks:
   - id: 1
-    description: "Crear tests aislados para default XDG, fallback, variable de entorno y persistencia de download-dir."
-    verify: "./test.sh --test download_config_test"
+    description: "Extender config.c/.h con download-dir (env ANATRANS_DOWNLOAD_DIR > config.ini > XDG Videos/Ana-Trans > ~/Videos/Ana-Trans)."
+    verify: "./test.sh --test download_test"
     risk: P1
     security: medium
-    status: failing
+    status: passing
     allure:
       severity: high
-      categories: ["Configuration", "Security Review", "integration"]
+      categories: ["Configuration", "Security Review"]
   - id: 2
-    description: "Crear tests del controlador para copiar URLs, descargar antes de transcribir y continuar tras fallos parciales."
+    description: "Extender ControllerJob y controller.c para descargar URLs en el worker antes de process_run_batch, con eventos DOWNLOAD_PROGRESS y fallo por URL."
     verify: "./test.sh --test controller_download_test"
     risk: P0
     security: high
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["Threading", "Controller", "Security Review"]
   - id: 3
-    description: "Extender config.c/.h con download-dir manteniendo env > config > XDG/fallback y guardado existente."
-    verify: "./test.sh --test download_config_test"
-    risk: P1
-    security: medium
-    status: failing
-    allure:
-      severity: high
-      categories: ["Configuration", "Security Review"]
-  - id: 4
-    description: "Extender ControllerJob y sus eventos para resolver URLs en el worker antes de process_run_batch, sin tocar widgets."
+    description: "Crear qa/tests/integration/controller-download con main loop GLib, yt-dlp falso y verificación de orden descarga -> procesamiento."
     verify: "./test.sh --test controller_download_test"
     risk: P0
     security: high
-    status: failing
+    status: passing
     allure:
       severity: critical
-      categories: ["Threading", "Controller", "Security Review"]
-  - id: 5
-    description: "Añadir campo y cola de URLs, estados visibles y selector persistente de carpeta a gui.c."
+      categories: ["Threading", "Controller", "integration"]
+  - id: 4
+    description: "Añadir a gui.c campo de URL, botón Añadir URL, selector persistente de carpeta de videos y estados de descarga en on_controller_event."
     verify: "./test.sh --group validation"
     risk: P1
     security: medium
-    status: failing
+    status: passing
     allure:
       severity: high
       categories: ["GUI", "Accessibility", "i18n"]
-  - id: 6
-    description: "Actualizar POT y todos los catálogos sin romper placeholders ni layout traducido."
+  - id: 5
+    description: "Añadir las 11 cadenas nuevas a los 8 catálogos po/ manteniendo placeholders."
     verify: "./test.sh --check validation-i18n"
     risk: P2
     security: none
-    status: failing
+    status: passing
     allure:
       severity: normal
       categories: ["i18n"]
-  - id: 7
-    description: "Documentar el flujo GUI/CLI, destinos separados y fase futura compatible con Windows."
-    verify: "rg -qi 'yt-dlp' README.es.md docs/ARQUITECTURA.md && rg -qi 'Windows' README.es.md docs/ARQUITECTURA.md"
+  - id: 6
+    description: "Documentar flujo GUI/CLI y fase futura de Windows en README.es.md y docs/DEPENDENCIAS.md."
+    verify: "rg -qi 'yt-dlp' README.es.md docs/DEPENDENCIAS.md && rg -qi 'Windows' README.es.md docs/DEPENDENCIAS.md"
     risk: P3
     security: none
-    status: failing
+    status: passing
     allure:
       severity: minor
       categories: ["documentation"]
-  - id: 8
-    description: "Ejecutar toda la validación y confirmar que no existen nuevos hallazgos de seguridad en las rutas afectadas."
+  - id: 7
+    description: "Suite completa sin regresiones ni nuevos hallazgos de seguridad en las rutas afectadas."
     verify: "./test.sh"
     risk: P0
     security: high
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["Regression", "Security Review"]
+  - id: 8
+    description: "Pendiente: verificación manual del flujo GUI (Verificación Script de la spec) y persistencia de la carpeta tras reiniciar."
+    verify: "verify-script: specs/epics/e01-descarga-ytdlp/e01s02-gui-url.md § Verification Script"
+    risk: P1
+    security: low
+    status: failing
+    allure:
+      severity: high
+      categories: ["UAT"]

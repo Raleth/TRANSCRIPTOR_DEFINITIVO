@@ -2,6 +2,7 @@
 #include "batch.h"
 #include "config.h"
 #include "controller.h"
+#include "download.h"
 #include "gui.h"
 #include "process.h"
 #include "formats.h"
@@ -29,6 +30,10 @@
  *                          (por defecto "docx")
  *   TRANSCRIBE_BACKEND  -> "auto", "cpu", "openblas", "cuda" o "vulkan"
  *
+ * URLs públicas:
+ *   --url URL            descarga una URL compatible con yt-dlp
+ *   --download-dir DIR   carpeta donde conservar los videos descargados
+ *
  * [PROYECTO]    arranque y despacho CLI/GUI.
  * [DEPENDENCIA] GTK 4 (g_application_run), GLib.
  */
@@ -47,6 +52,8 @@ cli_print_help (const char *program)
 {
     g_print ("Uso: %s [opciones] <archivo|carpeta>...\n\n", program);
     g_print ("Opciones:\n");
+    g_print ("  --url URL           descarga y transcribe una URL pública\n");
+    g_print ("  --download-dir DIR  carpeta para conservar videos descargados\n");
     g_print ("  --backend <id>    auto, cpu, openblas, cuda o vulkan\n");
     g_print ("  --list-backends   muestra backends compilados y accesibles\n");
     g_print ("  --help            muestra esta ayuda\n\n");
@@ -71,6 +78,8 @@ cli_list_backends (void)
 
 static int
 cli_process (const char *const *paths, int n_paths,
+             const char *const *urls, int n_urls,
+             const char *download_dir_override,
              TranscribeBackend requested_backend)
 {
     GPtrArray *all = g_ptr_array_new_with_free_func (g_free);
@@ -98,12 +107,6 @@ cli_process (const char *const *paths, int n_paths,
         }
     }
 
-    if (all->len == 0) {
-        g_ptr_array_free (all, TRUE);
-        g_printerr ("No hay archivos de audio/video para procesar.\n");
-        return 1;
-    }
-
     /* Carpeta de salida: $OUTPUT_DIR, o <carpeta>/transcripciones, o "transcripciones". */
     gchar *out;
     const char *out_env = g_getenv ("OUTPUT_DIR");
@@ -113,6 +116,30 @@ cli_process (const char *const *paths, int n_paths,
         out = g_build_filename (paths[0], config_get_output_dir (), NULL);
     } else {
         out = g_strdup (config_get_output_dir ());
+    }
+
+    const char *download_dir = (download_dir_override != NULL)
+                                   ? download_dir_override
+                                   : config_get_download_dir ();
+    for (int i = 0; i < n_urls; i++) {
+        g_print ("Descargando: %s\n", urls[i]);
+        GError *err = NULL;
+        gchar *local = download_video (urls[i], download_dir, &err);
+        if (local == NULL) {
+            g_printerr ("Error al descargar %s: %s\n", urls[i],
+                        err != NULL ? err->message : "error desconocido");
+            if (err != NULL)
+                g_error_free (err);
+            continue;
+        }
+        g_ptr_array_add (all, local);
+        g_print ("  Video: %s\n", local);
+    }
+
+    if (all->len == 0) {
+        g_ptr_array_free (all, TRUE);
+        g_printerr ("No hay archivos de audio/video para procesar.\n");
+        return 1;
     }
 
     /* Configuración de la transcripción. */
@@ -184,7 +211,9 @@ main (int argc, char **argv)
     /* Con argumentos de ruta: modo CLI headless (sin GUI). */
     if (argc > 1) {
         GPtrArray *paths = g_ptr_array_new ();
+        GPtrArray *urls = g_ptr_array_new ();
         const char *backend_arg = NULL;
+        const char *download_dir = NULL;
         gboolean list_backends = FALSE;
         gboolean help = FALSE;
 
@@ -194,10 +223,29 @@ main (int argc, char **argv)
                 help = TRUE;
             } else if (g_strcmp0 (argv[i], "--list-backends") == 0) {
                 list_backends = TRUE;
+            } else if (g_strcmp0 (argv[i], "--url") == 0) {
+                if (++i >= argc) {
+                    g_printerr ("Falta el valor de --url.\n");
+                    g_ptr_array_free (paths, TRUE);
+                    g_ptr_array_free (urls, TRUE);
+                    backend_shutdown ();
+                    return 2;
+                }
+                g_ptr_array_add (urls, argv[i]);
+            } else if (g_strcmp0 (argv[i], "--download-dir") == 0) {
+                if (++i >= argc) {
+                    g_printerr ("Falta el valor de --download-dir.\n");
+                    g_ptr_array_free (paths, TRUE);
+                    g_ptr_array_free (urls, TRUE);
+                    backend_shutdown ();
+                    return 2;
+                }
+                download_dir = argv[i];
             } else if (g_strcmp0 (argv[i], "--backend") == 0) {
                 if (++i >= argc) {
                     g_printerr ("Falta el valor de --backend.\n");
                     g_ptr_array_free (paths, TRUE);
+                    g_ptr_array_free (urls, TRUE);
                     backend_shutdown ();
                     return 2;
                 }
@@ -207,6 +255,7 @@ main (int argc, char **argv)
             } else if (argv[i][0] == '-') {
                 g_printerr ("Opción desconocida: %s\n", argv[i]);
                 g_ptr_array_free (paths, TRUE);
+                g_ptr_array_free (urls, TRUE);
                 backend_shutdown ();
                 return 2;
             } else {
@@ -217,19 +266,22 @@ main (int argc, char **argv)
         if (help) {
             cli_print_help (argv[0]);
             g_ptr_array_free (paths, TRUE);
+            g_ptr_array_free (urls, TRUE);
             backend_shutdown ();
             return 0;
         }
         if (list_backends) {
             cli_list_backends ();
             g_ptr_array_free (paths, TRUE);
+            g_ptr_array_free (urls, TRUE);
             backend_shutdown ();
             return 0;
         }
-        if (paths->len == 0) {
-            g_printerr ("No se indicó ningún archivo o carpeta.\n");
+        if (paths->len == 0 && urls->len == 0) {
+            g_printerr ("No se indicó ningún archivo, carpeta o URL.\n");
             cli_print_help (argv[0]);
             g_ptr_array_free (paths, TRUE);
+            g_ptr_array_free (urls, TRUE);
             backend_shutdown ();
             return 2;
         }
@@ -240,13 +292,18 @@ main (int argc, char **argv)
         if (!backend_string_is_valid (configured)) {
             g_printerr ("Backend desconocido: %s\n", configured);
             g_ptr_array_free (paths, TRUE);
+            g_ptr_array_free (urls, TRUE);
             backend_shutdown ();
             return 2;
         }
         TranscribeBackend requested = backend_from_string (configured);
         int status = cli_process ((const char *const *) paths->pdata,
-                                  (int) paths->len, requested);
+                                  (int) paths->len,
+                                  (const char *const *) urls->pdata,
+                                  (int) urls->len,
+                                  download_dir, requested);
         g_ptr_array_free (paths, TRUE);
+        g_ptr_array_free (urls, TRUE);
         backend_shutdown ();
         return status;
     }

@@ -70,6 +70,7 @@ add_executable(transcriptor
     src/config.c
     src/backend.c
     src/audio.c
+    src/download.c
     src/process.c
     src/cleanup.c
     src/controller.c

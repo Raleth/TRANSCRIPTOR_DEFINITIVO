@@ -15,7 +15,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
 #: src/gui.c src/models.c
 msgid "Cargando modelo"
 msgstr "モデルを読み込み中"
@@ -59,10 +58,6 @@ msgstr "変更は自動的に保存されます："
 #: src/gui.c src/models.c
 msgid "Listo."
 msgstr "準備完了。"
-
-#: src/gui.c src/models.c
-msgid "%u archivo(s) en cola."
-msgstr "%u件のファイルがキューにあります。"
 
 #: src/gui.c src/models.c
 msgid "Seleccionar carpeta de entrada"
@@ -147,10 +142,6 @@ msgstr "処理中です。しばらくお待ちください。"
 #: src/gui.c src/models.c
 msgid "Ya hay un procesamiento en curso."
 msgstr "既に処理が実行中です。"
-
-#: src/gui.c src/models.c
-msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
-msgstr "キューにファイルがありません。フォルダを選択するかファイルを追加してください。"
 
 #: src/gui.c src/models.c
 msgid "Indica una carpeta de salida primero."
@@ -348,3 +339,47 @@ msgstr "品質と速度の良いバランス。約1.5GB。"
 #: src/gui.c src/models.c
 msgid "El más veloz y ligero; algo menos preciso; ~0.5 GB."
 msgstr "最速・最軽量。やや精度は低下。約0.5GB。"
+
+#: src/gui.c
+msgid "URL de un video público (http/https)"
+msgstr "公開動画のURL（http/https）"
+
+#: src/gui.c
+msgid "Añadir URL"
+msgstr "URLを追加"
+
+#: src/gui.c
+msgid "URL:"
+msgstr "URL:"
+
+#: src/gui.c
+msgid "Carpeta donde conservar los videos descargados"
+msgstr "ダウンロードした動画の保存先フォルダー"
+
+#: src/gui.c
+msgid "Carpeta de videos:"
+msgstr "動画フォルダー："
+
+#: src/gui.c
+msgid "Seleccionar carpeta de videos"
+msgstr "動画フォルダーを選択"
+
+#: src/gui.c
+msgid "Indica una URL HTTP o HTTPS válida."
+msgstr "有効なHTTPまたはHTTPSのURLを入力してください。"
+
+#: src/gui.c
+msgid "No hay archivos ni URLs en la cola."
+msgstr "キューにファイルもURLもありません。"
+
+#: src/gui.c
+msgid "%u elemento(s) en cola."
+msgstr "キューに%u件あります。"
+
+#: src/gui.c
+msgid "Video %d/%d descargado: %s"
+msgstr "動画 %d/%d をダウンロードしました: %s"
+
+#: src/gui.c
+msgid "Descargando video %d/%d: %s"
+msgstr "動画 %d/%d をダウンロード中: %s"

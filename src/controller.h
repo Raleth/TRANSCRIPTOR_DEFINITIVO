@@ -21,6 +21,9 @@ G_BEGIN_DECLS
 typedef struct {
     char **files;      /* rutas de los archivos a procesar */
     int    n_files;
+    char **urls;       /* URLs públicas a descargar antes de procesar */
+    int    n_urls;
+    char  *download_dir; /* carpeta para conservar videos descargados */
     char  *output_dir; /* carpeta de salida */
     char  *model_path; /* modelo de whisper */
     char  *language;   /* "auto", "es", "en", ... */
@@ -30,6 +33,7 @@ typedef struct {
 
 typedef enum {
     CONTROLLER_EVENT_PROGRESS,  /* avance dentro del lote */
+    CONTROLLER_EVENT_DOWNLOAD_PROGRESS, /* descarga de video */
     CONTROLLER_EVENT_REPORT,    /* resultado de un archivo */
     CONTROLLER_EVENT_FINISHED,           /* el lote de transcripción terminó */
     CONTROLLER_EVENT_DOWNLOAD_FINISHED,  /* la descarga de un modelo terminó */

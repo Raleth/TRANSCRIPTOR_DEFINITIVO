@@ -15,7 +15,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-
 #: src/gui.c src/models.c
 msgid "Cargando modelo"
 msgstr "Modell laden"
@@ -59,10 +58,6 @@ msgstr "Änderungen werden automatisch gespeichert in:"
 #: src/gui.c src/models.c
 msgid "Listo."
 msgstr "Bereit."
-
-#: src/gui.c src/models.c
-msgid "%u archivo(s) en cola."
-msgstr "%u Datei(en) in Warteschlange."
 
 #: src/gui.c src/models.c
 msgid "Seleccionar carpeta de entrada"
@@ -147,10 +142,6 @@ msgstr "Verarbeitung läuft; bitte warten."
 #: src/gui.c src/models.c
 msgid "Ya hay un procesamiento en curso."
 msgstr "Es läuft bereits eine Verarbeitung."
-
-#: src/gui.c src/models.c
-msgid "No hay archivos en la cola. Selecciona una carpeta o agrega archivos."
-msgstr "Keine Dateien in der Warteschlange. Ordner wählen oder Dateien hinzufügen."
 
 #: src/gui.c src/models.c
 msgid "Indica una carpeta de salida primero."
@@ -348,3 +339,47 @@ msgstr "Gutes Gleichgewicht zwischen Qualität und Geschwindigkeit; ~1,5 GB."
 #: src/gui.c src/models.c
 msgid "El más veloz y ligero; algo menos preciso; ~0.5 GB."
 msgstr "Am schnellsten und leichtesten; etwas weniger präzise; ~0,5 GB."
+
+#: src/gui.c
+msgid "URL de un video público (http/https)"
+msgstr "URL eines öffentlichen Videos (http/https)"
+
+#: src/gui.c
+msgid "Añadir URL"
+msgstr "URL hinzufügen"
+
+#: src/gui.c
+msgid "URL:"
+msgstr "URL:"
+
+#: src/gui.c
+msgid "Carpeta donde conservar los videos descargados"
+msgstr "Ordner für heruntergeladene Videos"
+
+#: src/gui.c
+msgid "Carpeta de videos:"
+msgstr "Video-Ordner:"
+
+#: src/gui.c
+msgid "Seleccionar carpeta de videos"
+msgstr "Video-Ordner auswählen"
+
+#: src/gui.c
+msgid "Indica una URL HTTP o HTTPS válida."
+msgstr "Gib eine gültige HTTP- oder HTTPS-URL an."
+
+#: src/gui.c
+msgid "No hay archivos ni URLs en la cola."
+msgstr "Keine Dateien oder URLs in der Warteschlange."
+
+#: src/gui.c
+msgid "%u elemento(s) en cola."
+msgstr "%u Element(e) in der Warteschlange."
+
+#: src/gui.c
+msgid "Video %d/%d descargado: %s"
+msgstr "Video %d/%d heruntergeladen: %s"
+
+#: src/gui.c
+msgid "Descargando video %d/%d: %s"
+msgstr "Video %d/%d wird heruntergeladen: %s"
