@@ -68,9 +68,8 @@ just like files, and can be removed one by one — and, in Preferences, a
 persistent videos
 folder (default `~/Videos/Ana-Trans`) next to a notice with the yt-dlp tool
 status (installed and its path, or pending first download). The flow is
-**continuous**: adding a URL automatically starts the download and, when it
-finishes, the transcription — no need to click Process twice. If a job is
-already running, the URL is queued and processed when it finishes. The standalone
+**one click**: pressing Process downloads the queued URLs and, as each one
+finishes, transcribes it — together with the local files in the list. The standalone
 `yt-dlp` executable
 (Linux x86_64) is managed automatically at
 `~/.local/share/anatrans/tools/yt-dlp` and verified with SHA-256 before

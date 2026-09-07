@@ -486,11 +486,6 @@ on_add_url (GtkButton *button, gpointer user_data)
     gtk_editable_set_text (GTK_EDITABLE (st->entry_url), "");
     gtk_widget_set_visible (st->list_placeholder, FALSE);
     update_file_count (st);
-
-    /* Flujo continuo: descargar y transcribir de una. Si ya hay un trabajo
-     * en curso, la URL queda en cola y se procesa al terminar. */
-    if (!controller_is_running ())
-        start_processing (st);
 }
 
 static GtkWidget *
@@ -900,11 +895,6 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             gtk_widget_set_sensitive (st->btn_process, TRUE);
             /* la instalación de yt-dlp puede haber ocurrido durante el trabajo */
             update_ytdlp_status (st);
-            /* flujo continuo: URLs añadidas mientras corría el trabajo */
-            if (st->urls->len > 0) {
-                log_line (st, "Iniciando automáticamente las URLs en cola…");
-                start_processing (st);
-            }
             break;
         }
 

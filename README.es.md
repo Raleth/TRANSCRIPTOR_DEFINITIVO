@@ -68,10 +68,9 @@ Preferencias, una carpeta de videos persistente (por defecto
 `yt-dlp` (si está instalada y en qué ruta, o si falta por descargar).
 Las URLs en cola se muestran como filas en la lista, igual que los
 archivos, y se pueden quitar una por una.
-El flujo es **continuo**: al añadir una URL se inicia automáticamente la
-descarga y, al terminar, la transcripción — sin necesidad de pulsar
-Procesar dos veces. Si ya había un trabajo en curso, la URL queda en cola
-y se procesa sola al terminar.
+El flujo es de **un clic**: al pulsar Procesar se descargan las URLs en
+cola y, al terminar cada una, se transcribe — junto con los archivos
+locales de la lista.
 El ejecutable standalone de `yt-dlp` (Linux x86_64)
 se gestiona automáticamente en `~/.local/share/anatrans/tools/yt-dlp` y se
 verifica con SHA-256 antes de instalarse. Solo contenido público; sin
