@@ -1616,6 +1616,21 @@ build_preferences_tab (AppState *st, GtkNotebook *notebook)
  * Construcción de la ventana
  * ------------------------------------------------------------------------- */
 
+/* Barra de progreso más gruesa y con relleno verde (CSS de GTK4). */
+static void
+apply_progress_style (void)
+{
+    GtkCssProvider *provider = gtk_css_provider_new ();
+    gtk_css_provider_load_from_string (provider,
+        "progressbar trough { min-height: 14px; border-radius: 5px; }\n"
+        "progressbar progress { min-height: 14px; border-radius: 5px; background-color: #2ec27e; }\n");
+    gtk_style_context_add_provider_for_display (
+        gdk_display_get_default (),
+        GTK_STYLE_PROVIDER (provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref (provider);
+}
+
 static void
 build_ui (AppState *st, GtkApplication *app)
 {
@@ -1808,6 +1823,7 @@ build_ui (AppState *st, GtkApplication *app)
     /* ---- Progreso y estado ---------------------------------------------- */
     st->progress = gtk_progress_bar_new ();
     gtk_progress_bar_set_show_text (GTK_PROGRESS_BAR (st->progress), TRUE);
+    apply_progress_style ();
     gtk_box_append (GTK_BOX (root), st->progress);
 
     st->label_status = gtk_label_new ("Listo.");

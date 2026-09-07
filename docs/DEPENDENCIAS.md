@@ -72,6 +72,9 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 ### yt-dlp — [DEPENDENCIA EXTERNA EN RUNTIME]
 - Ejecutable **standalone** oficial (`yt-dlp_linux`, Linux x86_64, glibc 2.17+);
   no se enlaza ni se incluye en el repositorio.
+- Se invoca con `--progress --newline` y su **stderr se hereda**: el progreso
+  (porcentaje, velocidad, ETA) y los errores se ven en vivo en la consola desde
+  la que se ejecute Ana-Trans, tanto en CLI como en GUI.
 - `download.c` lo instala bajo `$XDG_DATA_HOME/anatrans/tools/yt-dlp`, verificando
   el SHA-256 publicado en `SHA2-256SUMS` del mismo release antes del reemplazo
   atómico. Override manual con `$ANATRANS_YTDLP_BIN`.

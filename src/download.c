@@ -23,6 +23,10 @@
 #define YTDLP_SUMS_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
 #define YTDLP_TOOL_NAME "yt-dlp"
 
+/* Indicadores por consola: la salida de yt-dlp (progreso, velocidad, ETA y
+ * errores) se hereda del proceso, así que se ve en vivo tanto en CLI como
+ * cuando la GUI se lanza desde una terminal. */
+
 static gchar *
 run_capture (const char *const *argv, int *status, GError **error)
 {
@@ -54,26 +58,44 @@ run_capture (const char *const *argv, int *status, GError **error)
 static gchar *
 run_downloader (const char *const *argv, GError **error)
 {
-    int status = 0;
-    gchar *output = run_capture (argv, &status, error);
-    if (output == NULL)
-        return NULL;
+    gchar *stdout_buf = NULL;
+    gint exit_status = 0;
 
-    gchar *line = g_strrstr (output, "\n");
-    if (line != NULL && line[1] != '\0')
-        line++;
-    else
-        line = output;
-    g_strstrip (line);
-    if (*line == '\0') {
+    /* stderr NO se captura (NULL = heredar): el progreso de yt-dlp
+     * aparece en vivo en la consola del usuario. */
+    gboolean ok = g_spawn_sync (NULL, (gchar **) argv, NULL,
+                                G_SPAWN_SEARCH_PATH,
+                                NULL, NULL, &stdout_buf, NULL,
+                                &exit_status, error);
+    if (!ok) {
+        g_free (stdout_buf);
+        return NULL;
+    }
+    if (exit_status != 0) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                     "yt-dlp no informó la ruta descargada");
-        g_free (output);
+                     "yt-dlp terminó con error (código %d); revisa el detalle en la consola",
+                     exit_status);
+        g_free (stdout_buf);
         return NULL;
     }
 
-    gchar *path = g_strdup (line);
-    g_free (output);
+    /* La ruta final llega por --print after_move:filepath; tomar la última
+     * línea no vacía por robustez ante cualquier línea adicional. */
+    gchar **lines = g_strsplit (stdout_buf, "\n", -1);
+    gchar *path = NULL;
+    for (gint i = (gint) g_strv_length (lines) - 1; i >= 0; i--) {
+        gchar *candidate = g_strstrip (lines[i]);
+        if (*candidate != '\0') {
+            path = g_strdup (candidate);
+            break;
+        }
+    }
+    g_strfreev (lines);
+    g_free (stdout_buf);
+
+    if (path == NULL)
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "yt-dlp no informó la ruta descargada");
     return path;
 }
 
@@ -199,6 +221,7 @@ download_ensure_ytdlp (GError **error)
 
     gchar *tmp = g_strdup_printf ("%s.part", tool);
     gchar *sums = g_strdup_printf ("%s.sums", tmp);
+    g_print ("[anatrans] yt-dlp no está instalado; descargando ejecutable standalone…\n");
     if (!fetch_file (env_or ("ANATRANS_YTDLP_URL", YTDLP_DOWNLOAD_URL), tmp, error) ||
         !fetch_file (env_or ("ANATRANS_YTDLP_SUMS_URL", YTDLP_SUMS_URL), sums, error) ||
         !verify_sha256 (tmp, sums, YTDLP_ASSET, error)) {
@@ -226,6 +249,7 @@ download_ensure_ytdlp (GError **error)
     g_free (tmp);
     g_free (sums);
     g_free (dir);
+    g_print ("[anatrans] yt-dlp instalado correctamente: %s\n", tool);
     return tool;
 }
 
@@ -256,10 +280,12 @@ download_video (const char *url, const char *output_dir, GError **error)
                                          "%(title).180B [%(id)s].%(ext)s", NULL);
     const char *argv[] = {
         tool, "--no-playlist", "--no-overwrites", "--newline",
+        "--progress",
         "--print", "after_move:filepath",
         "-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
         "--merge-output-format", "mp4", "-o", template, "--", url, NULL,
     };
+    g_print ("[anatrans] yt-dlp: iniciando descarga de %s\n", url);
     gchar *path = run_downloader (argv, error);
     if (path != NULL && !g_file_test (path, G_FILE_TEST_IS_REGULAR)) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_NOENT,

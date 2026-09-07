@@ -62,6 +62,11 @@ se gestiona automáticamente en `~/.local/share/anatrans/tools/yt-dlp` y se
 verifica con SHA-256 antes de instalarse. Solo contenido público; sin
 cookies ni autenticación. La compatibilidad con Windows es una fase futura.
 
+El progreso de `yt-dlp` (porcentaje, velocidad, ETA y errores) se muestra
+**en vivo en la consola** desde donde se lance Ana-Trans, tanto en CLI como
+en GUI; también se imprimen líneas `[anatrans]` al instalar la herramienta
+y al iniciar cada descarga.
+
 Variables de entorno:
 
 | Variable | Descripción | Por defecto |

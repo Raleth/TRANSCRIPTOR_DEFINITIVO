@@ -63,6 +63,10 @@ folder (default `~/Videos/Ana-Trans`). The standalone `yt-dlp` executable
 install. Public content only; no cookies or authentication. Windows support is
 a future phase.
 
+yt-dlp's own progress (percent, speed, ETA and errors) is shown **live on the
+console** Ana-Trans was launched from, both in CLI and GUI mode; `[anatrans]`
+lines are also printed when installing the tool and before each download.
+
 Environment variables:
 
 | Variable | Description | Default |
