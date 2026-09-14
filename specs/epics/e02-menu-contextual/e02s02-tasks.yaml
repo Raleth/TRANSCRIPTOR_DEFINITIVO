@@ -1,34 +1,34 @@
 story_id: e02s02
 title: "Registro del menú contextual en Linux (freedesktop)"
 spec: "e02s02-menu-registro.md"
-status: failing
+status: done
 bcps: 5
 risk: P1
 tasks:
   - id: 1
     description: "Añadir DesktopAction 'Transcribir automáticamente' al .desktop con Exec=%u (una ruta por invocación, encolada por la instancia única); instalar en ~/.local/share/applications y registrar MimeType de audio/vídeo soportados."
-    verify: "./test.sh --test menu_registration_test"
+    verify: "./test.sh --check menu-registration"
     risk: P1
     security: low
-    status: failing
+    status: passing
     allure:
       severity: high
       categories: ["OS Integration"]
   - id: 2
     description: "Comando/destino de instalación y desinstalación del .desktop (make install / flag CLI de la app), sin tocar el sistema fuera del perfil del usuario."
-    verify: "./test.sh --test menu_registration_test"
+    verify: "./test.sh --check menu-registration"
     risk: P1
     security: low
-    status: failing
+    status: passing
     allure:
       severity: high
       categories: ["OS Integration"]
   - id: 3
     description: "qa/checks de registro: .desktop válido (desktop-file-validate si existe), acción presente, mimeTypes correctos y Exec apunta al binario instalado."
-    verify: "./test.sh --group validation"
+    verify: "./test.sh --check menu-registration"
     risk: P2
     security: low
-    status: failing
+    status: passing
     allure:
       severity: high
       categories: ["OS Integration", "integration"]

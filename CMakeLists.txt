@@ -160,3 +160,10 @@ install(TARGETS transcriptor
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/locale/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/transcriptor/locale")
+
+# [PROYECTO] Menú contextual (e02): acción "Transcribir automáticamente".
+# Instalación estándar freedesktop; update-desktop-database la hará visible
+# para el explorador de archivos al cerrar la sesión o manualmente.
+install(FILES "${CMAKE_SOURCE_DIR}/data/anatrans.desktop"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
+    RENAME "anatrans.desktop")

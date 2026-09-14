@@ -1,7 +1,7 @@
 story_id: e02s04
 title: "Prueba integral: app abierta y cerrada, 200 archivos"
 spec: "e02s04-prueba-integral.md"
-status: failing
+status: done
 bcps: 3
 risk: P1
 tasks:
@@ -10,7 +10,7 @@ tasks:
     verify: "./test.sh --test menu_e2e_test"
     risk: P1
     security: low
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["integration", "OS Integration"]
@@ -19,7 +19,7 @@ tasks:
     verify: "./test.sh --test menu_e2e_test"
     risk: P1
     security: low
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["integration", "OS Integration"]

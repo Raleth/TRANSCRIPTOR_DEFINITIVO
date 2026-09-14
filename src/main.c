@@ -54,6 +54,8 @@ cli_print_help (const char *program)
     g_print ("Opciones:\n");
     g_print ("  --url URL           descarga y transcribe una URL pública\n");
     g_print ("  --download-dir DIR  carpeta para conservar videos descargados\n");
+    g_print ("  --auto              menú contextual: entrega a la instancia en\n");
+    g_print ("                      marcha o lote headless con preset por defecto\n");
     g_print ("  --backend <id>    auto, cpu, openblas, cuda o vulkan\n");
     g_print ("  --list-backends   muestra backends compilados y accesibles\n");
     g_print ("  --help            muestra esta ayuda\n\n");
@@ -189,6 +191,54 @@ cli_process (const char *const *paths, int n_paths,
     return (ok == (int) total) ? 0 : 1;
 }
 
+/*
+ * [PROYECTO] Entrada del menú contextual (e02): "Transcribir automáticamente".
+ *
+ * Si ya hay una instancia primaria de org.anatrans.transcriptor, entrega las
+ * rutas vía DBus de GLib (g_application_open, argv sin shell) y sale. Si no
+ * la hay, procesa en headless con el preset predeterminado (config.ini y
+ * valores por defecto, igual que la CLI).
+ */
+static int
+auto_transcribe (GPtrArray *paths, TranscribeBackend requested_backend)
+{
+    GApplication *app = G_APPLICATION (gtk_application_new (
+        "org.anatrans.transcriptor",
+        G_APPLICATION_HANDLES_OPEN)); /* única por defecto en GLib >= 2.74 */
+    GError *err = NULL;
+    int status = 0;
+
+    if (!g_application_register (app, NULL, &err)) {
+        g_printerr ("Aviso: sin registro DBus (%s); procesando aquí.\n",
+                    err->message);
+        g_error_free (err);
+        g_object_unref (app);
+        return cli_process ((const char *const *) paths->pdata,
+                            (int) paths->len, NULL, 0, NULL,
+                            requested_backend);
+    }
+
+    if (g_application_get_is_remote (app)) {
+        GFile **files = g_new (GFile *, paths->len);
+        for (guint i = 0; i < paths->len; i++)
+            files[i] = g_file_new_for_commandline_arg (
+                (const char *) g_ptr_array_index (paths, i));
+        g_application_open (app, files, (int) paths->len, "");
+        for (guint i = 0; i < paths->len; i++)
+            g_object_unref (files[i]);
+        g_free (files);
+        g_print ("Rutas entregadas a la instancia en ejecución.\n");
+    } else {
+        /* App cerrada: lote headless con el preset predeterminado. */
+        status = cli_process ((const char *const *) paths->pdata,
+                              (int) paths->len, NULL, 0, NULL,
+                              requested_backend);
+    }
+
+    g_object_unref (app);
+    return status;
+}
+
 int
 main (int argc, char **argv)
 {
@@ -216,6 +266,7 @@ main (int argc, char **argv)
         const char *download_dir = NULL;
         gboolean list_backends = FALSE;
         gboolean help = FALSE;
+        gboolean auto_mode = FALSE;
 
         for (int i = 1; i < argc; i++) {
             if (g_strcmp0 (argv[i], "--help") == 0 ||
@@ -223,6 +274,9 @@ main (int argc, char **argv)
                 help = TRUE;
             } else if (g_strcmp0 (argv[i], "--list-backends") == 0) {
                 list_backends = TRUE;
+            } else if (g_strcmp0 (argv[i], "--auto") == 0) {
+                /* Menú contextual: entregar a la primaria o lote headless. */
+                auto_mode = TRUE;
             } else if (g_strcmp0 (argv[i], "--url") == 0) {
                 if (++i >= argc) {
                     g_printerr ("Falta el valor de --url.\n");
@@ -277,6 +331,13 @@ main (int argc, char **argv)
             backend_shutdown ();
             return 0;
         }
+        if (auto_mode && urls->len > 0) {
+            g_printerr ("--auto no acepta URLs, solo rutas locales.\n");
+            g_ptr_array_free (paths, TRUE);
+            g_ptr_array_free (urls, TRUE);
+            backend_shutdown ();
+            return 2;
+        }
         if (paths->len == 0 && urls->len == 0) {
             g_printerr ("No se indicó ningún archivo, carpeta o URL.\n");
             cli_print_help (argv[0]);
@@ -297,6 +358,13 @@ main (int argc, char **argv)
             return 2;
         }
         TranscribeBackend requested = backend_from_string (configured);
+        if (auto_mode) {
+            int status = auto_transcribe (paths, requested);
+            g_ptr_array_free (paths, TRUE);
+            g_ptr_array_free (urls, TRUE);
+            backend_shutdown ();
+            return status;
+        }
         int status = cli_process ((const char *const *) paths->pdata,
                                   (int) paths->len,
                                   (const char *const *) urls->pdata,
@@ -308,11 +376,14 @@ main (int argc, char **argv)
         return status;
     }
 
-    /* Sin argumentos: GUI GTK. */
+    /* Sin argumentos: GUI GTK. HANDLES_OPEN permite que la acción del menú
+     * contextual entregue rutas a esta instancia (señal "open"). */
     controller_init ();
     GtkApplication *app =
-        gtk_application_new ("org.anatrans.transcriptor", G_APPLICATION_DEFAULT_FLAGS);
+        gtk_application_new ("org.anatrans.transcriptor",
+                             G_APPLICATION_HANDLES_OPEN);
     g_signal_connect (app, "activate", G_CALLBACK (gui_activate), NULL);
+    g_signal_connect (app, "open", G_CALLBACK (gui_handle_open), NULL);
 
     int status = g_application_run (G_APPLICATION (app), argc, argv);
     controller_shutdown ();

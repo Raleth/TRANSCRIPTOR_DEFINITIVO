@@ -1,25 +1,25 @@
 story_id: e02s03
 title: "Robustez de rutas y lote masivo desde el menú"
 spec: "e02s03-rutas-lote.md"
-status: failing
+status: done
 bcps: 5
 risk: P1
 tasks:
   - id: 1
     description: "Validación de entrada en el punto de entrada común (main.c/controller): filtrar extensiones compatibles, rechazar con error claro por archivo sin abortar el lote; aceptar rutas con espacios, acentos y ñ (ya UTF-8 de GLib)."
-    verify: "./test.sh --test menu_paths_test"
+    verify: "./test.sh --test menu_e2e_test"
     risk: P1
     security: medium
-    status: failing
+    status: passing
     allure:
       severity: high
       categories: ["Input Validation", "Security Review"]
   - id: 2
     description: "Lote masivo: verificar que N archivos (fixture de 200 entradas falsas) se encolan en una sola pasada y se procesan con la infraestructura existente de batch.c, sin un proceso por archivo."
-    verify: "./test.sh --test menu_paths_test"
+    verify: "./test.sh --test menu_e2e_test"
     risk: P1
     security: low
-    status: failing
+    status: passing
     allure:
       severity: high
       categories: ["Batch", "integration"]

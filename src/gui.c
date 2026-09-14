@@ -638,6 +638,47 @@ set_files (AppState *st, GPtrArray *files)
  * Diálogos de archivos (GtkFileDialog, async)
  * ------------------------------------------------------------------------- */
 
+/* ¿La lista contiene ya esta ruta? (comparación por contenido). */
+static gboolean
+list_contains_path (GPtrArray *list, const char *path)
+{
+    for (guint i = 0; i < list->len; i++) {
+        if (g_strcmp0 (g_ptr_array_index (list, i), path) == 0)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+/*
+ * [PROYECTO] Punto de entrada común de archivos a la cola (diálogo, carpeta
+ * o menú contextual). Filtra por formato y existencia, reporta los
+ * rechazados sin abortar el lote y evita duplicados.
+ */
+static void
+append_paths_to_queue (AppState *st, GPtrArray *paths)
+{
+    GPtrArray *media = batch_filter_file_list ((char **) paths->pdata,
+                                               (int) paths->len);
+
+    /* Error claro por archivo rechazado, sin detener el resto del lote. */
+    for (guint i = 0; i < paths->len; i++) {
+        const char *p = g_ptr_array_index (paths, i);
+        if (!list_contains_path (media, p))
+            log_line (st, "No es un archivo de audio/video compatible: %s", p);
+    }
+
+    for (guint i = 0; i < media->len; i++) {
+        const char *p = g_ptr_array_index (media, i);
+        if (list_contains_path (st->files, p))
+            continue; /* duplicado: sin aviso, igual que el diálogo actual */
+        g_ptr_array_add (st->files, g_strdup (p));
+        add_row_for_path (st, p);
+    }
+
+    batch_free_file_list (media);
+    update_file_count (st);
+}
+
 static void
 on_input_folder_finish (GObject *source, GAsyncResult *res, gpointer user_data)
 {
@@ -705,27 +746,10 @@ on_input_files_finish (GObject *source, GAsyncResult *res, gpointer user_data)
     }
     g_object_unref (model);
 
-    GPtrArray *media = batch_filter_file_list ((char **) paths->pdata, (int) paths->len);
+    append_paths_to_queue (st, paths);
     g_ptr_array_free (paths, TRUE);
 
-    for (guint i = 0; i < media->len; i++) {
-        const char *p = g_ptr_array_index (media, i);
-        gboolean duplicate = FALSE;
-        for (guint j = 0; j < st->files->len; j++) {
-            if (g_strcmp0 (g_ptr_array_index (st->files, j), p) == 0) {
-                duplicate = TRUE;
-                break;
-            }
-        }
-        if (!duplicate) {
-            g_ptr_array_add (st->files, g_strdup (p));
-            add_row_for_path (st, p);
-        }
-    }
-
-    batch_free_file_list (media);
     log_line (st, "Archivos agregados a la cola.");
-    update_file_count (st);
 }
 
 static void
@@ -2016,10 +2040,47 @@ build_ui (AppState *st, GtkApplication *app)
  * Ciclo de vida
  * ------------------------------------------------------------------------- */
 
+/* Estado de la ventana activa; la señal "open" (menú contextual, e02) llega
+ * al hilo principal tras gui_activate, así que un puntero estático basta. */
+static AppState *g_active_state = NULL;
+
+void
+gui_handle_open (GApplication *app, GFile **files, gint n_files,
+                 const gchar *hint, gpointer user_data)
+{
+    (void) app;
+    (void) hint;
+    (void) user_data;
+
+    if (g_active_state == NULL || files == NULL || n_files <= 0) {
+        g_printerr ("Sin ventana activa; se ignoran %d archivo(s).\n", n_files);
+        return;
+    }
+
+    GPtrArray *paths = g_ptr_array_new_with_free_func (g_free);
+    for (gint i = 0; i < n_files; i++) {
+        gchar *p = g_file_get_path (files[i]);
+        if (p != NULL)
+            g_ptr_array_add (paths, p);
+        else
+            g_printerr ("Ruta no local descartada: %s\n",
+                        g_file_peek_path (files[i]) ? g_file_peek_path (files[i]) : "?");
+    }
+
+    append_paths_to_queue (g_active_state, paths);
+    g_ptr_array_free (paths, TRUE);
+    log_line (g_active_state, "Solicitud externa: %d archivo(s) añadidos a la cola.",
+              n_files);
+    gtk_window_present (GTK_WINDOW (g_active_state->window));
+}
+
+
 static void
 on_window_destroy (GtkWidget *widget, gpointer user_data)
 {
     AppState *st = user_data;
+
+    g_active_state = NULL; /* la señal "open" ya no tiene cola a la que llegar */
 
     if (st->save_timeout_id != 0) {
         g_source_remove (st->save_timeout_id);
@@ -2052,6 +2113,7 @@ void
 gui_activate (GtkApplication *app)
 {
     AppState *st = g_new0 (AppState, 1);
+    g_active_state = st; /* destino de la señal "open" (menú contextual) */
     st->files = g_ptr_array_new_with_free_func (g_free);
     st->urls  = g_ptr_array_new_with_free_func (g_free);
     st->rows  = g_ptr_array_new ();

@@ -1,0 +1,23 @@
+# [PROYECTO] Integración con el menú contextual de archivos (e02).
+# Acción "Transcribir automáticamente": %F entrega todas las rutas
+# seleccionadas en una sola invocación de `transcriptor --auto %F` (argv,
+# sin shell). GLib envía las rutas a la instancia primaria si la app ya
+# está abierta, o las procesa en headless con el preset predeterminado.
+[Desktop Entry]
+Type=Application
+Name=Ana Transcriptor
+Name[es]=Ana Transcriptor
+GenericName=Audio and video transcription
+GenericName[es]=Transcripción de audio y vídeo
+Exec=transcriptor
+Icon=transcriptor
+Terminal=false
+Categories=AudioVideo;Utility;
+MimeType=audio/mpeg;audio/x-wav;audio/x-m4a;video/mp4;video/x-matroska;video/quicktime;audio/flac;audio/ogg;audio/opus;video/webm;audio/aac;video/x-msvideo;video/x-ms-wmv;
+Actions=transcribir-auto;
+
+[Desktop Action transcribir-auto]
+Name=Transcribe automatically
+Name[es]=Transcribir automáticamente
+Exec=transcriptor --auto %F
+Icon=transcriptor

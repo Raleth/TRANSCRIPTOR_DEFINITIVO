@@ -1,7 +1,7 @@
 story_id: e02s01
 title: "Instancia única: segundo lanzamiento entrega archivos a la primaria"
 spec: "e02s01-single-instance.md"
-status: failing
+status: done
 bcps: 8
 risk: P0
 tasks:
@@ -10,7 +10,7 @@ tasks:
     verify: "./test.sh --test single_instance_test"
     risk: P0
     security: medium
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["Application Lifecycle", "Threading"]
@@ -19,7 +19,7 @@ tasks:
     verify: "./test.sh --test single_instance_test"
     risk: P0
     security: medium
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["Controller", "Threading"]
@@ -28,7 +28,7 @@ tasks:
     verify: "./test.sh --test single_instance_test"
     risk: P0
     security: medium
-    status: failing
+    status: passing
     allure:
       severity: critical
       categories: ["integration"]

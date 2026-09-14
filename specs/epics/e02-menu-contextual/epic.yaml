@@ -2,14 +2,14 @@ id: e02
 title: "Transcripción desde el menú contextual del sistema"
 wsjf: 3.9
 total_bcps: 21
-status: planning
+status: done
 stories:
   - id: e02s01
     title: "Instancia única: segundo lanzamiento entrega archivos a la primaria"
     bcps: 8
     risk: P0
     delta: MODIFIED
-    status: todo
+    status: done
     spec: "e02s01-single-instance.md"
     tasks: "e02s01-tasks.yaml"
   - id: e02s02
@@ -17,7 +17,7 @@ stories:
     bcps: 5
     risk: P1
     delta: ADDED
-    status: todo
+    status: done
     spec: "e02s02-menu-registro.md"
     tasks: "e02s02-tasks.yaml"
   - id: e02s03
@@ -25,7 +25,7 @@ stories:
     bcps: 5
     risk: P1
     delta: ADDED
-    status: todo
+    status: done
     spec: "e02s03-rutas-lote.md"
     tasks: "e02s03-tasks.yaml"
   - id: e02s04
@@ -33,6 +33,6 @@ stories:
     bcps: 3
     risk: P1
     delta: ADDED
-    status: todo
+    status: done
     spec: "e02s04-prueba-integral.md"
     tasks: "e02s04-tasks.yaml"

@@ -18,4 +18,13 @@
 
 void gui_activate (GtkApplication *app);
 
+/*
+ * [PROYECTO] Señal "open" de la GApplication (e02): recibe las rutas que un
+ * segundo proceso entregó vía GLib/DBus (menú contextual "Transcribir
+ * automáticamente") y las encola con el preset predeterminado. Solo toca
+ * widgets: llega al hilo principal. Sin ventana activa, no hace nada.
+ */
+void gui_handle_open (GApplication *app, GFile **files, gint n_files,
+                      const gchar *hint, gpointer user_data);
+
 #endif /* GUI_H */
