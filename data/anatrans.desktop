@@ -17,7 +17,7 @@ MimeType=audio/mpeg;audio/x-wav;audio/x-m4a;video/mp4;video/x-matroska;video/qui
 Actions=transcribir-auto;
 
 [Desktop Action transcribir-auto]
-Name=Transcribe automatically
-Name[es]=Transcribir automáticamente
+Name=Transcribe
+Name[es]=Transcribir
 Exec=transcriptor --auto %F
 Icon=transcriptor
