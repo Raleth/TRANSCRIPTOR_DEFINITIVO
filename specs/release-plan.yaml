@@ -15,13 +15,13 @@ epics:
     title: "Descarga y transcripción con yt-dlp"
     wsjf: 3.4
     bcps: 16
-    capsule_dir: "epics/e01-descarga-ytdlp"
-    file: "epics/e01-descarga-ytdlp/epic.yaml"
+    capsule_dir: "epics/archive/e01-descarga-ytdlp"
+    file: "epics/archive/e01-descarga-ytdlp/epic.yaml"
     note: "Integración externa y ejecución de binario descargado; controles de integridad incluidos desde la primera historia."
   - id: e02
     title: "Transcripción desde el menú contextual del sistema"
     wsjf: 3.9
     bcps: 21
-    capsule_dir: "epics/e02-menu-contextual"
-    file: "epics/e02-menu-contextual/epic.yaml"
+    capsule_dir: "epics/archive/e02-menu-contextual"
+    file: "epics/archive/e02-menu-contextual/epic.yaml"
     note: "Punto de entrada nativo del SO hacia la cola existente; instancia única GLib y registro freedesktop; Windows diferido."

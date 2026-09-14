@@ -2,8 +2,8 @@ active_flow: "develop-tdd"
 active_epic: "e01"
 active_story: "e01s02"
 handoff:
-  next_skill: "release-branch"
-  status: "E01_Y_E02_DONE"
+  next_skill: "sustain"
+  status: "INTEGRATED_TO_MAIN"
 decisions:
   - "scripts/ restaurado tras el conflicto con bigpowers init; scripts-proyecto/ eliminado."
   - "Frontera única con yt-dlp en src/download.c; CLI y controller la reutilizan."
