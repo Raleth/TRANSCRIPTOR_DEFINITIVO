@@ -2,8 +2,8 @@ active_flow: "develop-tdd"
 active_epic: "e01"
 active_story: "e01s02"
 handoff:
-  next_skill: "verify-work"
-  status: "PENDING_UAT_AND_INSTALL_TESTS"
+  next_skill: "kickoff-branch"
+  status: "PLANNED_E02_MENU_CONTEXTUAL"
 decisions:
   - "scripts/ restaurado tras el conflicto con bigpowers init; scripts-proyecto/ eliminado."
   - "Frontera única con yt-dlp en src/download.c; CLI y controller la reutilizan."

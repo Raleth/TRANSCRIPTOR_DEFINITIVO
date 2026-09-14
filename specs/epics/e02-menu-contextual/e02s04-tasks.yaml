@@ -1,0 +1,25 @@
+story_id: e02s04
+title: "Prueba integral: app abierta y cerrada, 200 archivos"
+spec: "e02s04-prueba-integral.md"
+status: failing
+bcps: 3
+risk: P1
+tasks:
+  - id: 1
+    description: "Escenario app cerrada: invocar la acción del .desktop (gtk-launch o Exec directo) con rutas de prueba y verificar transcripciones generadas con preset predeterminado, sin interacción de GUI."
+    verify: "./test.sh --test menu_e2e_test"
+    risk: P1
+    security: low
+    status: failing
+    allure:
+      severity: critical
+      categories: ["integration", "OS Integration"]
+  - id: 2
+    description: "Escenario app abierta: repetir con la instancia primaria activa y verificar una sola instancia y encolado incremental de las nuevas rutas."
+    verify: "./test.sh --test menu_e2e_test"
+    risk: P1
+    security: low
+    status: failing
+    allure:
+      severity: critical
+      categories: ["integration", "OS Integration"]

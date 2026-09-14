@@ -1,52 +1,58 @@
-core_value: "Permitir que el usuario convierta una URL pública en una transcripción sin descargar el video manualmente."
+feature_name: "Transcripción desde el menú contextual del sistema"
+problem_statement: >-
+  Hoy el usuario debe abrir Ana-Trans y añadir archivos manualmente. Se necesita
+  una entrada permanente del sistema operativo: clic derecho sobre uno o varios
+  archivos compatibles → "Transcribir automáticamente", que procese con el preset
+  predeterminado sin abrir ni configurar la aplicación.
+core_value: "Seleccionar archivos, clic derecho en 'Transcribir automáticamente' y obtener transcripciones con cero configuración adicional."
 summary: >-
-  Esta iniciativa amplía Ana-Trans para aceptar URLs públicas compatibles con
-  yt-dlp tanto en CLI como en GUI. La aplicación administrará un ejecutable
-  standalone oficial para Linux x86_64, conservará el video descargado y
-  reutilizará el flujo existente de ffmpeg, whisper.cpp y escritores de formato.
+  Esta iniciativa añade una integración nativa con el menú contextual de archivos
+  del SO como punto de entrada al sistema de procesamiento existente. La
+  integración solo transporta rutas: no duplica transcripción, presets, cola ni
+  formatos.
 
-  Los videos se guardarán por defecto en el directorio XDG de Videos dentro de
-  Ana-Trans. La carpeta podrá cambiarse y la GUI conservará la preferencia. Las
-  transcripciones continuarán usando la carpeta de salida que ya maneja el proyecto.
+  Cuando la aplicación está cerrada, la acción la inicia en modo de procesamiento;
+  cuando está abierta, las rutas se entregan a la instancia existente y se suman a
+  su cola. La app pasará a ser una aplicación GLib única (unique GApplication) que
+  delega en GLib/GtkApplication el envío de archivos a la instancia primaria.
 in_scope:
-  - id: e01s01
-    outcome: "Una URL pública puede descargarse y transcribirse desde CLI, conservando el video."
-  - id: e01s02
-    outcome: "Una URL pública puede descargarse y transcribirse desde GUI sin bloquearla."
-  - id: e01s01
-    outcome: "El ejecutable yt-dlp_linux se instala de forma gestionada y con verificación SHA-256."
-  - id: e01s02
-    outcome: "El usuario puede elegir y persistir una carpeta de videos distinta de la predeterminada."
+  - id: e02s01
+    outcome: "La app es una instancia única: un segundo lanzamiento entrega sus rutas a la instancia primaria vía GLib y sale."
+  - id: e02s02
+    outcome: "Linux (GNOME/Nautilus y compatibles) registra la acción 'Transcribir automáticamente' de forma permanente para archivos compatibles."
+  - id: e02s03
+    outcome: "Las rutas recibidas desde el menú contextual se validan (formato, espacios, caracteres especiales) y entran a la cola con el preset predeterminado."
+  - id: e02s04
+    outcome: "Prueba integral: clic derecho sobre N archivos (incl. 200 en lote) produce transcripciones con la app abierta y cerrada, sin GUI interactiva."
 out_of_scope:
-  - item: "Contenido autenticado, privado o restringido mediante cookies."
-    reason: "Diferido por implicar manejo de credenciales y un límite de seguridad adicional."
-  - item: "Playlists."
-    reason: "Diferido para mantener una URL equivalente a un video y acotar nombres, errores y progreso."
-  - item: "Traducción, doblaje o subtítulos incrustados."
-    reason: "No forma parte del objetivo de transcripción."
-  - item: "Selector avanzado de calidad y formatos."
-    reason: "Diferido hasta validar el perfil MP4 predeterminado con usuarios reales."
-  - item: "Actualizaciones automáticas silenciosas de yt-dlp."
-    reason: "Diferido para evitar cambios de ejecutable sin una acción visible del usuario."
-  - item: "Windows."
-    reason: "Fase futura explícita; requerirá asset, permisos, rutas y pruebas específicos de Windows."
+  - item: "Windows (registro del menú contextual)."
+    reason: "Diferido: Linux es la plataforma de referencia; se documenta el mecanismo Windows (verb de registro) como fase futura."
+  - item: "Selección de preset o parámetros desde el menú contextual."
+    reason: "Contra el objetivo explícito de 'seleccionar y transcribir' sin interacción; el preset predeterminado es la única vía."
+  - item: "Diálogos o GUI visibles durante el flujo automático."
+    reason: "El requisito pide procesamiento sin interacción; el progreso existente (notificaciones/consola) se reutiliza tal cual."
+  - item: "Explorador de archivos propio."
+    reason: "Explícitamente excluido: el SO muestra la opción y entrega las rutas."
+  - item: "Menú contextual sobre carpetas."
+    reason: "Diferido: la CLI ya acepta carpetas, pero la validación por archivo del lote masivo se acota primero a archivos sueltos."
+  - item: "Menús contextuales de KDE/Dolphin, macOS Finder."
+    reason: "Diferido tras validar el mecanismo freedesktop (Desktop Actions / DBus activation) en GNOME."
 constraints:
-  platform: "Linux x86_64, glibc 2.17+"
-  implementation_language: "C17"
-  ui: "GTK 4; trabajo pesado fuera del hilo principal"
-  downloader: "Ejecutable standalone oficial yt-dlp_linux"
-  video_default_dir: "$XDG_VIDEOS_DIR/Ana-Trans, con fallback a ~/Videos/Ana-Trans"
-  transcript_dir: "OUTPUT_DIR/config.ini/comportamiento actual"
-  authentication: "Solo contenido público"
+  platform: "Linux x86_64 primero; diseño preparado para verb de registro en Windows"
+  implementation_language: "C17 con GLib; sin dependencias nuevas"
+  app_id: "org.anatrans.transcriptor ya existente; pasar a unique GApplication con HANDLES_OPEN"
+  paths: "Rutas SIEMPRE por argv/DBus de GLib, nunca por shell"
+  reuse: "controller.c, batch.c, presets de config.c y fmt_*.* intactos; solo un nuevo punto de entrada"
+  registration: "Mecanismo nativo freedesktop: .desktop con DesktopActions y/o servicio DBus activable; instalado bajo el perfil del usuario"
 success_criteria:
-  - "CLI procesa al menos una URL HTTPS pública y produce video conservado más transcripción."
-  - "GUI procesa una URL pública y permanece receptiva durante descarga y transcripción."
-  - "Una carpeta de videos elegida en GUI reaparece al reiniciar la aplicación."
-  - "Un video existente no se sobrescribe ni se descarga como copia duplicada."
-  - "Una descarga o checksum fallido no deja un ejecutable parcialmente instalado."
-  - "El procesamiento de archivos y carpetas locales continúa funcionando sin cambios."
+  - "Con la app cerrada: clic derecho → 'Transcribir automáticamente' inicia la app y transcribe todos los archivos seleccionados con el preset predeterminado."
+  - "Con la app abierta: no hay segunda instancia; los archivos se añaden a la cola existente."
+  - "200 archivos seleccionados a la vez se encolan y procesan por la infraestructura de lotes existente."
+  - "Rutas con espacios y caracteres especiales (acentos, ñ) funcionan correctamente."
+  - "Los archivos con formato no compatible se rechazan con error claro sin detener el lote."
+  - "La opción sigue disponible tras reiniciar la sesión (registro permanente)."
+  - "Ninguna lógica de transcripción se duplica: diff limitado a entrada, registro del menú y resolución de preset."
 references:
+  - "specs/product/SCOPE_LATEST.yaml (versión e01, reemplazada)"
   - "specs/planning-context.yaml"
-  - "specs/research/yt-dlp-standalone.md"
-  - "specs/IMPACT_LATEST.md"
-  - "docs/ARQUITECTURA.md"
+  - "AGENTS.md (fronttera download.c, controller en GThread, config.c)"

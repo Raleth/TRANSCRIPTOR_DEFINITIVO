@@ -1,7 +1,14 @@
-bugs: []
+bugs:
+- bug_id: BUG-2026-09-08T165527
+  date: 2026-09-08
+  severity: low
+  priority: high
+  scope: build/vinculacion
+  summary: La libvulkan de vcpkg (sin WSI Wayland) ensombrece la del sistema en el RUNPATH y GTK4 del sistema falla al resolver vkCreateWaylandSurfaceKHR.
+  file: specs/bugs/BUG-2026-09-08T165527-vulkan-loader-shadows-gtk.md
 summary:
-  total: 0
-  fixed: 0
+  total: 1
+  fixed: 1
   deferred: 0
   wontfix: 0
   open: 0

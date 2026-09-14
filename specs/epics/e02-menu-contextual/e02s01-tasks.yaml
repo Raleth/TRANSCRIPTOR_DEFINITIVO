@@ -1,0 +1,34 @@
+story_id: e02s01
+title: "Instancia única: segundo lanzamiento entrega archivos a la primaria"
+spec: "e02s01-single-instance.md"
+status: failing
+bcps: 8
+risk: P0
+tasks:
+  - id: 1
+    description: "Convertir la app a GApplication única (G_APPLICATION_HANDLES_OPEN): gtk_application_new + señal 'open' que entrega GFiles a la instancia primaria; el segundo proceso sale tras entregar."
+    verify: "./test.sh --test single_instance_test"
+    risk: P0
+    security: medium
+    status: failing
+    allure:
+      severity: critical
+      categories: ["Application Lifecycle", "Threading"]
+  - id: 2
+    description: "Conectar la señal 'open' con controller.c: las rutas recibidas se encolan en el lote existente con el preset predeterminado de config.c, sin tocar GUI salvo refresco de la cola."
+    verify: "./test.sh --test single_instance_test"
+    risk: P0
+    security: medium
+    status: failing
+    allure:
+      severity: critical
+      categories: ["Controller", "Threading"]
+  - id: 3
+    description: "qa/tests/integration/single-instance: lanzar primaria headless, lanzar segundo proceso con rutas de prueba (audio falso), verificar que el segundo sale 0, la primaria encola y no hay dos procesos."
+    verify: "./test.sh --test single_instance_test"
+    risk: P0
+    security: medium
+    status: failing
+    allure:
+      severity: critical
+      categories: ["integration"]

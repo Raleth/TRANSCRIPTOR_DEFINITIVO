@@ -147,6 +147,12 @@ target_link_libraries(transcriptor
         libzip::zip       # DOCX
 )
 
+# BUG-2026-09-08T165527: el loader de Vulkan de vcpkg carece de WSI Wayland;
+# anteponer el directorio del sistema al RUNPATH para que libvulkan.so.1
+# resuelva a /usr/lib y GTK4 no falle con "undefined symbol:
+# vkCreateWaylandSurfaceKHR". El orden de -rpath define el orden del RUNPATH.
+target_link_options(transcriptor PRIVATE "-Wl,-rpath,/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}")
+
 # Instala el binario y todos los catálogos/metadatos generados. Los recursos
 # siguen siendo descubiertos dinámicamente, por lo que no hay una lista de
 # idiomas que mantener en CMake.

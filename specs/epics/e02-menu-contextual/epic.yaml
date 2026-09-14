@@ -1,0 +1,38 @@
+id: e02
+title: "Transcripción desde el menú contextual del sistema"
+wsjf: 3.9
+total_bcps: 21
+status: planning
+stories:
+  - id: e02s01
+    title: "Instancia única: segundo lanzamiento entrega archivos a la primaria"
+    bcps: 8
+    risk: P0
+    delta: MODIFIED
+    status: todo
+    spec: "e02s01-single-instance.md"
+    tasks: "e02s01-tasks.yaml"
+  - id: e02s02
+    title: "Registro del menú contextual en Linux (freedesktop)"
+    bcps: 5
+    risk: P1
+    delta: ADDED
+    status: todo
+    spec: "e02s02-menu-registro.md"
+    tasks: "e02s02-tasks.yaml"
+  - id: e02s03
+    title: "Robustez de rutas y lote masivo desde el menú"
+    bcps: 5
+    risk: P1
+    delta: ADDED
+    status: todo
+    spec: "e02s03-rutas-lote.md"
+    tasks: "e02s03-tasks.yaml"
+  - id: e02s04
+    title: "Prueba integral: app abierta y cerrada, 200 archivos"
+    bcps: 3
+    risk: P1
+    delta: ADDED
+    status: todo
+    spec: "e02s04-prueba-integral.md"
+    tasks: "e02s04-tasks.yaml"
