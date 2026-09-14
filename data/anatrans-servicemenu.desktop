@@ -1,0 +1,18 @@
+# [PROYECTO] Menú contextual nativo de KDE/Dolphin (e02).
+# Service menu: entrada de primer nivel "Transcribir" en el clic derecho,
+# visible solo sobre los MIME types declarados. %F entrega todas las rutas
+# seleccionadas en una sola invocación de `transcriptor --auto %F` (argv,
+# sin shell). Instalación: ~/.local/share/kio/servicemenus/ (Plasma 6) o
+# ~/.local/share/kservices5/ServiceMenus/ (Plasma 5), + kbuildsycoca6.
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+Name=Transcribir
+MimeType=audio/mpeg;audio/x-wav;audio/x-m4a;video/mp4;video/x-matroska;video/quicktime;audio/flac;audio/ogg;audio/opus;video/webm;audio/aac;video/x-msvideo;video/x-ms-wmv;
+Actions=transcribir;
+X-KDE-Priority=TopLevel
+
+[Desktop Action transcribir]
+Name=Transcribir
+Icon=transcriptor
+Exec=transcriptor --auto %F
