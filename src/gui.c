@@ -18,6 +18,8 @@
 #include "models.h"
 #include "transcribe.h"
 #include "backend.h"
+#include "tray.h"
+#include "notify.h"
 
 /* dependencias (GLib / libc) */
 #include <stdarg.h>
@@ -108,6 +110,19 @@ static void     on_pref_ui_lang_changed  (GObject *gobject, GParamSpec *pspec,
 static void     on_pref_mode_changed     (GObject *gobject, GParamSpec *pspec,
                                           gpointer user_data);
 static void     refresh_backend_controls (AppState *st);
+
+/* Estado del tray durante el lote (hilo principal; eventos del controller) */
+static gchar *tray_last_failed = NULL; /* último archivo con error */
+static guint tray_idle_timer = 0;      /* volver a idle tras el resultado */
+
+static gboolean
+tray_back_to_idle (gpointer user_data)
+{
+    (void) user_data;
+    tray_idle_timer = 0;
+    tray_set_state (TRAY_STATE_IDLE);
+    return G_SOURCE_REMOVE;
+}
 static void     on_backend_toggled       (GtkCheckButton *button,
                                           gpointer user_data);
 static void     schedule_config_save     (AppState *st);
@@ -867,6 +882,7 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                                         ev->done + 1, ev->total, pct,
                                         (fname != NULL) ? fname : "?",
                                         phase_label (ev->phase));
+                tray_set_progress (ev->file, pct); /* icono y menú del tray */
                 g_free (fname);
             }
 
@@ -905,6 +921,11 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             if (ev->message != NULL && ev->message[0] != 0)
                 log_line (st, "    %s", ev->message);
             g_free (msg);
+            /* recordar el último fallo para la notificación final del tray */
+            if (!ev->success && ev->file != NULL) {
+                g_free (tray_last_failed);
+                tray_last_failed = g_strdup (ev->file);
+            }
             break;
         }
 
@@ -919,6 +940,25 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             gtk_widget_set_sensitive (st->btn_process, TRUE);
             /* la instalación de yt-dlp puede haber ocurrido durante el trabajo */
             update_ytdlp_status (st);
+
+            /* Tray + notificación: el lote real terminó (no una etapa). */
+            if (ev->total > 0 && ev->ok_count == ev->total) {
+                tray_set_state (TRAY_STATE_DONE);
+                notify_send ("Ana Transcriptor",
+                             t_ ("Transcripción terminada"), TRUE);
+            } else {
+                tray_set_state (TRAY_STATE_ERROR);
+                gchar *body = (tray_last_failed != NULL)
+                    ? g_strdup_printf (
+                        t_ ("No se pudo completar la transcripción de %s"),
+                        tray_last_failed)
+                    : g_strdup (t_ ("No se pudo completar la transcripción"));
+                notify_send ("Ana Transcriptor", body, FALSE);
+                g_free (body);
+            }
+            if (tray_idle_timer != 0)
+                g_source_remove (tray_idle_timer);
+            tray_idle_timer = g_timeout_add_seconds (5, tray_back_to_idle, NULL);
             break;
         }
 
@@ -1081,6 +1121,15 @@ start_processing (AppState *st)
         return FALSE;
     }
     g_free (model);
+
+    /* Tray: trabajo activo. Reset del rastreo de fallos del lote. */
+    tray_set_state (TRAY_STATE_WORKING);
+    tray_set_progress (NULL, -1);
+    g_clear_pointer (&tray_last_failed, g_free);
+    if (tray_idle_timer != 0) {
+        g_source_remove (tray_idle_timer);
+        tray_idle_timer = 0;
+    }
     return TRUE;
 }
 
@@ -2043,6 +2092,17 @@ build_ui (AppState *st, GtkApplication *app)
 /* Estado de la ventana activa; la señal "open" (menú contextual, e02) llega
  * al hilo principal tras gui_activate, así que un puntero estático basta. */
 static AppState *g_active_state = NULL;
+
+void
+gui_present (GApplication *app)
+{
+    if (g_active_state != NULL && g_active_state->window != NULL) {
+        gtk_window_present (GTK_WINDOW (g_active_state->window));
+        return;
+    }
+    if (app != NULL)
+        gui_activate (GTK_APPLICATION (app));
+}
 
 void
 gui_handle_open (GApplication *app, GFile **files, gint n_files,

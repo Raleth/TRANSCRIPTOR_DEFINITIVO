@@ -4,6 +4,7 @@
 #include "controller.h"
 #include "download.h"
 #include "gui.h"
+#include "tray.h"
 #include "process.h"
 #include "formats.h"
 #include "transcribe.h"
@@ -384,8 +385,10 @@ main (int argc, char **argv)
                              G_APPLICATION_HANDLES_OPEN);
     g_signal_connect (app, "activate", G_CALLBACK (gui_activate), NULL);
     g_signal_connect (app, "open", G_CALLBACK (gui_handle_open), NULL);
+    tray_init (G_APPLICATION (app)); /* no-op si no hay bandeja SNI */
 
     int status = g_application_run (G_APPLICATION (app), argc, argv);
+    tray_shutdown ();
     controller_shutdown ();
     backend_shutdown ();
     g_object_unref (app);

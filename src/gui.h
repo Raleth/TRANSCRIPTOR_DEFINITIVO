@@ -27,4 +27,10 @@ void gui_activate (GtkApplication *app);
 void gui_handle_open (GApplication *app, GFile **files, gint n_files,
                       const gchar *hint, gpointer user_data);
 
+/*
+ * [PROYECTO] Presenta la ventana existente (tray, señal open, etc.); si no
+ * hay ventana activa, arranca la GUI normal.
+ */
+void gui_present (GApplication *app);
+
 #endif /* GUI_H */

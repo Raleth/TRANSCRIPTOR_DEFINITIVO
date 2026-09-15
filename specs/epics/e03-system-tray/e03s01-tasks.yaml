@@ -1,0 +1,33 @@
+story_id: e03s01
+title: "Icono de bandeja con estados, notificaciones y sonido"
+status: done
+bcps: 8
+risk: P1
+tasks:
+  - id: 1
+    description: "StatusNotifierItem + DBusMenu sobre GDBus (src/tray.c/h): sin dependencias nuevas, degradación sin watcher SNI; menú Abrir/Estado/Progreso/Salir."
+    verify: "./build.sh linux --no-test"
+    status: passing
+    risk: P1
+    security: low
+    allure:
+      severity: high
+      categories: ["OS Integration"]
+  - id: 2
+    description: "Notificaciones freedesktop + sonido paplay/tema freedesktop (src/notify.c/h); éxito con sonido, error sin sonido; degradación silenciosa."
+    verify: "./build.sh linux --no-test"
+    status: passing
+    risk: P1
+    security: low
+    allure:
+      severity: high
+      categories: ["OS Integration"]
+  - id: 3
+    description: "Máquina de estados por eventos del controller en gui.c (sin polling): WORKING en lote, DONE/ERROR al FINISHED, idle tras 5 s; iconos SVG en data/icons instalados a hicolor."
+    verify: "./test.sh --check tray-icons"
+    status: passing
+    risk: P1
+    security: low
+    allure:
+      severity: high
+      categories: ["OS Integration"]

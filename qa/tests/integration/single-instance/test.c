@@ -13,7 +13,10 @@
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <glib/gspawn.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <gio/gio.h>
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <string.h>
 
@@ -68,22 +71,69 @@ on_timeout (gpointer user_data)
     return G_SOURCE_REMOVE;
 }
 
+typedef struct {
+    const char *out_path;
+    const char *err_path;
+} RedirectPaths;
+
+/* Redirige stdout/stderr del hijo a ficheros: los demonios que GTK lanza
+ * al iniciar (portales en el bus privado) heredan los descriptores y, si
+ * fueran tuberías, el padre esperaría su cierre para siempre. */
+static void
+child_redirect_stdio (gpointer user_data)
+{
+    RedirectPaths *p = user_data;
+    int out = open (p->out_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int err = open (p->err_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (out >= 0) {
+        dup2 (out, 1);
+        close (out);
+    }
+    if (err >= 0) {
+        dup2 (err, 2);
+        close (err);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
     g_test_init (&argc, &argv, NULL);
 
-    /* Sin sesión DBus: reejecutar dentro de dbus-run-session si existe. */
-    if (g_getenv ("DBUS_SESSION_BUS_ADDRESS") == NULL) {
+    /* Bus propio SIEMPRE y stdio a fichero (mismo motivo que menu-e2e):
+     * sin bus privado el hijo --auto hablaría con la app real del usuario,
+     * y los demonios del bus heredan la tubería de ctest sin soltarla. */
+    if (g_getenv ("ANATRANS_TEST_DBUS") == NULL) {
         const char *runner = "/usr/bin/dbus-run-session";
         if (!g_file_test (runner, G_FILE_TEST_IS_EXECUTABLE)) {
-            g_print ("SKIP: sin sesión DBus ni dbus-run-session\n");
+            g_print ("SKIP: sin dbus-run-session\n");
             return 77;
         }
         gchar *self = g_file_read_link ("/proc/self/exe", NULL);
         g_assert_nonnull (self);
-        execl (runner, "dbus-run-session", "--", self, (char *) NULL);
-        g_error ("no se pudo reejecutar bajo dbus-run-session");
+        gchar log_tmpl[] = "/tmp/anatrans-single-instance-XXXXXX";
+        int log_fd = g_mkstemp (log_tmpl);
+        close (log_fd);
+
+        gchar **envp = g_get_environ ();
+        envp = g_environ_setenv (envp, "ANATRANS_TEST_DBUS", "1", TRUE);
+        gchar *argv_wrap[] = { (char *) runner, "--", self, NULL };
+        int wstatus = 0;
+        GError *spawn_err = NULL;
+        g_spawn_sync (NULL, argv_wrap, envp, G_SPAWN_DEFAULT,
+                      child_redirect_stdio, &log_tmpl,
+                      NULL, NULL, &wstatus, &spawn_err);
+        g_assert_no_error (spawn_err);
+
+        gchar *contents = NULL;
+        if (g_file_get_contents (log_tmpl, &contents, NULL, NULL) &&
+            contents != NULL)
+            fputs (contents, stdout);
+        g_free (contents);
+        g_unlink (log_tmpl);
+        g_strfreev (envp);
+        g_free (self);
+        return WIFEXITED (wstatus) ? WEXITSTATUS (wstatus) : 1;
     }
 
     /* Archivos de prueba: espacios, acentos y eñe. */

@@ -78,6 +78,8 @@ add_executable(transcriptor
     src/i18n.c
     src/transcribe.c
     src/formats.c
+    src/tray.c
+    src/notify.c
     src/fmt_txt.c
     src/fmt_markdown.c
     src/fmt_latex.c
@@ -167,3 +169,8 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/locale/"
 install(FILES "${CMAKE_SOURCE_DIR}/data/anatrans.desktop"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
     RENAME "anatrans.desktop")
+
+# [PROYECTO] Iconos de estado del tray (e03): SNI los busca por nombre de
+# tema (anatrans-idle/working/done/error) en hicolor.
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/data/icons/hicolor"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")

@@ -1,0 +1,13 @@
+id: e03
+title: "System Tray / Notification Area"
+wsjf: 3.0
+total_bcps: 8
+status: done
+stories:
+  - id: e03s01
+    title: "Icono de bandeja con estados, notificaciones y sonido"
+    bcps: 8
+    risk: P1
+    delta: ADDED
+    status: done
+    tasks: "e03s01-tasks.yaml"
