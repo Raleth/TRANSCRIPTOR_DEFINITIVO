@@ -183,7 +183,8 @@ cli_process (const char *const *paths, int n_paths,
                                  effective_backend,
                                  lang, writer,
                                  NULL, /* sin barra de progreso en CLI */
-                                 cli_report, NULL);
+                                 cli_report, NULL,
+                                 NULL); /* CLI sin cancelación */
 
     g_print ("Resumen: %d de %u procesados correctamente.\n", ok, total);
 

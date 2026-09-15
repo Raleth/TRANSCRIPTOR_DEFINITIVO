@@ -61,7 +61,8 @@ process_run_batch (const char *const *files, int n_files,
                    ProcessProgressCb progress,
                    void (*report) (const ProcessReport *report,
                                    gpointer user_data),
-                   gpointer user_data)
+                   gpointer user_data,
+                   const gint *cancel_flag)
 {
     g_return_val_if_fail (files != NULL, 0);
     g_return_val_if_fail (output_dir != NULL && *output_dir != '\0', 0);
@@ -107,6 +108,11 @@ process_run_batch (const char *const *files, int n_files,
     int ok_count = 0;
 
     for (int i = 0; i < n_files; i++) {
+        /* cancelación (e03s02): se comprueba ANTES de cada archivo; el
+         * archivo en curso termina, el resto se omite. */
+        if (cancel_flag != NULL && g_atomic_int_get (cancel_flag))
+            break;
+
         const char *input = files[i];
         if (input == NULL || *input == '\0')
             continue;

@@ -60,7 +60,6 @@ typedef void (*ControllerEventCb) (const ControllerEvent *event, gpointer user_d
 
 /* Inicializa el controlador (idempotente). */
 void controller_init (void);
-
 /*
  * Lanza el lote en segundo plano (un solo lote a la vez). Los eventos se
  * entregan en el hilo del main loop vía g_idle_add. Devuelve FALSE si ya
@@ -89,6 +88,13 @@ gboolean controller_download_missing_models (ControllerEventCb event_cb,
 
 /* TRUE si hay un lote en curso. */
 gboolean controller_is_running (void);
+
+/*
+ * Solicita la cancelación del lote en curso: se detiene ANTES de procesar
+ * el siguiente archivo (el archivo en curso termina). Seguro de llamar
+ * desde el hilo del main loop. Sin efecto si no hay lote.
+ */
+void controller_cancel (void);
 
 /* Espera a que el lote termine y libera recursos (para la salida). */
 void controller_shutdown (void);

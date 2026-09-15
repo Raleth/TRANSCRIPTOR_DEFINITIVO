@@ -32,6 +32,7 @@ typedef struct {
     char             *format_id;
     char             *backend_id;
     char             *download_model_id; /* descarga en curso */
+    gint              cancel_flag;      /* e03s02: 1 = cancelar el lote entre archivos */
     ControllerEventCb event_cb;
     gpointer          user_data;
     GThread          *thread;
@@ -136,6 +137,8 @@ controller_worker (gpointer user_data)
         g_ptr_array_add (all, g_strdup (state->files[i]));
 
     for (int i = 0; i < state->n_urls; i++) {
+        if (g_atomic_int_get (&state->cancel_flag))
+            break;
         publish_event (CONTROLLER_EVENT_DOWNLOAD_PROGRESS, i, state->n_urls,
                        0, 0, state->urls[i], "descargando", NULL, FALSE);
         GError *err = NULL;
@@ -165,7 +168,8 @@ controller_worker (gpointer user_data)
                                 writer,
                                 on_batch_progress,
                                 on_batch_report,
-                                state);
+                                state,
+                                &state->cancel_flag);
 
     /* último evento: finalización (la limpieza la hace dispatch_idle) */
     publish_event (CONTROLLER_EVENT_FINISHED, 0, (int) all->len, 0, ok,
@@ -325,6 +329,7 @@ controller_start (const ControllerJob *job, ControllerEventCb event_cb,
     state->user_data   = user_data;
     state->running     = TRUE;
     state->thread      = NULL;
+    g_atomic_int_set (&state->cancel_flag, 0);
 
     state->thread = g_thread_new ("controller", controller_worker, NULL);
     return TRUE;
@@ -375,6 +380,14 @@ controller_is_running (void)
     if (state == NULL)
         return FALSE;
     return state->running;
+}
+
+void
+controller_cancel (void)
+{
+    if (state == NULL)
+        return;
+    g_atomic_int_set (&state->cancel_flag, 1);
 }
 
 void

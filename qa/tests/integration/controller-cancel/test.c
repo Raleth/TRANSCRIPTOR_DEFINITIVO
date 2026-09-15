@@ -34,7 +34,7 @@ on_event (const ControllerEvent *ev, gpointer user_data)
         break;
     case CONTROLLER_EVENT_FINISHED:
         ts->finished_events++;
-        g_main_loop_quit (ts.loop);
+        g_main_loop_quit (ts->loop);
         break;
     default:
         break;

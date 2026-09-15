@@ -57,7 +57,8 @@ int process_run_batch (const char *const *files, int n_files,
                        ProcessProgressCb progress,
                        void (*report) (const ProcessReport *report,
                                        gpointer user_data),
-                       gpointer user_data);
+                       gpointer user_data,
+                       const gint *cancel_flag);
 
 G_END_DECLS
 
