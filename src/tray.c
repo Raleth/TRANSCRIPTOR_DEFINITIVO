@@ -161,7 +161,7 @@ menu_item (gint id, const char *label, gboolean enabled, gboolean visible)
                            g_variant_new_boolean (enabled));
     g_variant_builder_add (&props, "{sv}", "visible",
                            g_variant_new_boolean (visible));
-    return g_variant_new ("(ia{sv}v)", id,
+    return g_variant_new ("(i@a{sv}v)", id,
                           g_variant_builder_end (&props),
                           g_variant_new_int32 (0));
 }
@@ -349,14 +349,15 @@ tray_method_call (GDBusConnection *connection,
         g_variant_builder_init (&ids, G_VARIANT_TYPE ("a(ia{sv})"));
         g_dbus_method_invocation_return_value (
             invocation,
-            g_variant_new ("(ua(ia{sv}))", tray_revision,
+            g_variant_new ("(u@a(ia{sv}))", tray_revision,
                            g_variant_builder_end (&ids)));
         return;
     }
     if (g_strcmp0 (method_name, "EventGroup") == 0 ||
         g_strcmp0 (method_name, "AboutToShowGroup") == 0) {
-        GVariantBuilder empty;
+        GVariantBuilder empty, empty2;
         g_variant_builder_init (&empty, G_VARIANT_TYPE ("ai"));
+        g_variant_builder_init (&empty2, G_VARIANT_TYPE ("ai"));
         if (g_strcmp0 (method_name, "EventGroup") == 0)
             g_dbus_method_invocation_return_value (
                 invocation, g_variant_new ("(@ai)",
@@ -365,7 +366,7 @@ tray_method_call (GDBusConnection *connection,
             g_dbus_method_invocation_return_value (
                 invocation, g_variant_new ("(@ai@ai)",
                     g_variant_builder_end (&empty),
-                    g_variant_builder_end (&empty)));
+                    g_variant_builder_end (&empty2)));
         return;
     }
     if (g_strcmp0 (method_name, "GetProperty") == 0) {
