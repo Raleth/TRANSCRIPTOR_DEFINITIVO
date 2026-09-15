@@ -13,7 +13,6 @@
 #include "tray.h"
 #include "gui.h"
 
-#include <glib/gstdio.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -54,7 +53,6 @@ static const char *TRAY_XML =
     "    <property name='Status' type='s' access='read'/>"
     "    <property name='WindowId' type='i' access='read'/>"
     "    <property name='IconName' type='s' access='read'/>"
-    "    <property name='IconThemePath' type='s' access='read'/>"
     "    <property name='Menu' type='o' access='read'/>"
     "    <property name='ItemIsMenu' type='b' access='read'/>"
     "  </interface>"
@@ -256,12 +254,6 @@ sni_property (const char *name)
         return g_variant_new_int32 (0);
     if (g_strcmp0 (name, "IconName") == 0)
         return g_variant_new_string (state_icon (tray_state_val));
-    if (g_strcmp0 (name, "IconThemePath") == 0) {
-        gchar *icons = g_build_filename (g_get_user_data_dir (), "icons", NULL);
-        GVariant *v = g_variant_take_ref (g_variant_new_string (icons));
-        g_free (icons);
-        return v;
-    }
     if (g_strcmp0 (name, "Menu") == 0)
         return g_variant_new_object_path (MENU_PATH);
     if (g_strcmp0 (name, "ItemIsMenu") == 0)

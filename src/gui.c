@@ -833,6 +833,15 @@ on_pick_model_file (GtkButton *button, gpointer user_data)
  * Eventos del motor (controller.h): la GUI solo pinta lo que recibe.
  * ------------------------------------------------------------------------- */
 
+/* Patrón común de progreso: texto en barra + barra + línea de estado. */
+static void
+update_progress (AppState *st, const char *text, double fraction)
+{
+    gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), text);
+    gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), fraction);
+    update_status (st, text);
+}
+
 static void
 on_controller_event (const ControllerEvent *ev, gpointer user_data)
 {
@@ -844,12 +853,10 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                 gchar *txt = g_strdup_printf (t_ ("Descargando modelo %s (%d/%d)…"),
                                               (ev->file != NULL) ? ev->file : "?",
                                               ev->done + 1, ev->total);
-                update_status (st, txt);
-                gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
-                gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
-                                               (ev->total > 0)
-                                                   ? (double) ev->done / ev->total
-                                                   : 0.0);
+                update_progress (st, txt,
+                                 (ev->total > 0)
+                                     ? (double) ev->done / ev->total
+                                     : 0.0);
                 g_free (txt);
                 break;
             }
@@ -857,12 +864,10 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                 gchar *txt = g_strdup_printf (t_ ("Modelo %s listo (%d/%d)."),
                                               (ev->file != NULL) ? ev->file : "?",
                                               ev->done, ev->total);
-                update_status (st, txt);
-                gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
-                gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
-                                               (ev->total > 0)
-                                                   ? (double) ev->done / ev->total
-                                                   : 1.0);
+                update_progress (st, txt,
+                                 (ev->total > 0)
+                                     ? (double) ev->done / ev->total
+                                     : 1.0);
                 g_free (txt);
                 break;
             }
@@ -886,9 +891,7 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                 g_free (fname);
             }
 
-            gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), fraction);
-            gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), text);
-            update_status (st, text);
+            update_progress (st, text, fraction);
             g_free (text);
             break;
         }
@@ -900,12 +903,10 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                         : t_ ("Descargando video %d/%d: %s"),
                 ev->done, ev->total,
                 (ev->file != NULL) ? ev->file : "?");
-            update_status (st, txt);
-            gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
-            gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
-                                           (ev->total > 0)
-                                               ? (double) ev->done / ev->total
-                                               : 0.0);
+            update_progress (st, txt,
+                             (ev->total > 0)
+                                 ? (double) ev->done / ev->total
+                                 : 0.0);
             g_free (txt);
             break;
         }
