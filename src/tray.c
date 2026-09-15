@@ -238,6 +238,46 @@ build_layout (void)
                           g_variant_new_variant (g_variant_builder_end (&kids)));
 }
 
+static GVariant *
+item_props (const char *label, gboolean enabled)
+{
+    /* propiedades estándar de un item dbusmenu (GetGroupProperties) */
+    GVariantBuilder props;
+    g_variant_builder_init (&props, G_VARIANT_TYPE ("a{sv}"));
+    if (label != NULL)
+        g_variant_builder_add (&props, "{sv}", "label",
+                               g_variant_new_string (label));
+    g_variant_builder_add (&props, "{sv}", "type",
+                           g_variant_new_string ("standard"));
+    g_variant_builder_add (&props, "{sv}", "enabled",
+                           g_variant_new_boolean (enabled));
+    g_variant_builder_add (&props, "{sv}", "visible",
+                           g_variant_new_boolean (TRUE));
+    return g_variant_builder_end (&props);
+}
+
+/* Etiqueta y estado habilitado actuales de un id del menú. */
+static const char *
+menu_label (gint id, gboolean *enabled)
+{
+    *enabled = FALSE;
+    switch (id) {
+    case MENU_ABRIR:
+        *enabled = TRUE;
+        return "Abrir Ana Transcriptor";
+    case MENU_ESTADO:
+        return state_label (tray_state_val);
+    case MENU_CANCELAR:
+        *enabled = (tray_state_val == TRAY_STATE_WORKING);
+        return "Cancelar transcripción";
+    case MENU_SALIR:
+        *enabled = TRUE;
+        return "Salir";
+    default:
+        return NULL;
+    }
+}
+
 static void
 handle_menu_click (gint id)
 {
@@ -388,11 +428,38 @@ tray_method_call (GDBusConnection *connection,
         return;
     }
     if (g_strcmp0 (method_name, "GetGroupProperties") == 0) {
+        /* el cliente de Plasma pide las propiedades por lote: devolver las
+         * reales, no un array vacío (si no, el menú sale vacío) */
         GVariantBuilder ids;
         g_variant_builder_init (&ids, G_VARIANT_TYPE ("a(ia{sv})"));
+        GVariant *pedidos = g_variant_get_child_value (parameters, 0);
+        GVariantIter it;
+        g_variant_iter_init (&it, pedidos);
+        gint32 id;
+        while (g_variant_iter_next (&it, "i", &id)) {
+            gboolean enabled = FALSE;
+            const char *label = menu_label (id, &enabled);
+            gchar *prog = NULL;
+            if (id == MENU_PROGRESO && tray_state_val == TRAY_STATE_WORKING) {
+                if (tray_file != NULL && tray_percent >= 0)
+                    prog = g_strdup_printf ("Transcribiendo… %s (%d%%)",
+                                            tray_file, tray_percent);
+                else if (tray_file != NULL)
+                    prog = g_strdup_printf ("Transcribiendo… %s", tray_file);
+                else
+                    prog = g_strdup ("Transcribiendo…");
+                label = prog;
+            }
+            if (label != NULL)
+                g_variant_builder_add (&ids, "(i@a{sv})", id,
+                                       item_props (label, enabled));
+            g_free (prog);
+        }
+        g_variant_unref (pedidos);
+        /* un único out arg que ya es tupla → doble envoltura */
         g_dbus_method_invocation_return_value (
             invocation,
-            g_variant_new ("(u@a(ia{sv}))", tray_revision,
+            g_variant_new ("((u@a(ia{sv})))", tray_revision,
                            g_variant_builder_end (&ids)));
         return;
     }

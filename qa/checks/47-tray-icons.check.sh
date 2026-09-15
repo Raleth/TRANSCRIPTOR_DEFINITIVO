@@ -6,10 +6,16 @@ icons="$repo/data/icons/hicolor/scalable/apps"
 
 fail() { echo "FAIL tray-icons: $1"; exit 1; }
 
-for icon in anatrans-idle anatrans-working anatrans-done anatrans-error; do
+for icon in transcriptor anatrans-idle anatrans-working anatrans-done anatrans-error; do
     f="$icons/$icon.svg"
     [ -f "$f" ] || fail "falta $icon.svg"
     grep -q "<svg" "$f" || fail "$icon.svg no es un SVG válido"
+done
+
+# misma forma en los 4 estados: bola + micrófono (solo cambia el color)
+for icon in anatrans-idle anatrans-working anatrans-done anatrans-error; do
+    grep -q '<circle' "$icons/$icon.svg" || fail "$icon.svg debe ser una bola (círculo)"
+    grep -q '<rect x="9.7" y="7"' "$icons/$icon.svg" || fail "$icon.svg debe llevar el micrófono"
 done
 
 # Los nombres deben coincidir con los que tray.c declara como IconName.

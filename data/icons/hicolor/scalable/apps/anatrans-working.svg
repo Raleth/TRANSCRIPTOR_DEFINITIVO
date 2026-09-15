@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <!-- Ana Transcriptor: transcribiendo (rojo) -->
+  <!-- Ana Transcriptor: transcribiendo (bola roja) -->
   <circle cx="12" cy="12" r="9" fill="#e53935"/>
   <rect x="9.7" y="7" width="4.6" height="7" rx="2.3" fill="#ffffff"/>
   <path d="M7.6 12.5a4.4 4.4 0 0 0 8.8 0" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="12" y1="16.9" x2="12" y2="19" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
 </svg>

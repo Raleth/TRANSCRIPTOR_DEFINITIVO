@@ -34,9 +34,16 @@ bugs:
   scope: tray/modo-auto
   summary: "--auto headless sin tray_init ni hold: GtkApplication sin ventanas salía al instante y el icono nunca aparecía."
   file: specs/bugs/BUG-2026-09-15T171500-auto-sin-icono-tray.md
+- bug_id: BUG-2026-09-15T182500
+  date: 2026-09-15
+  severity: low
+  priority: medium
+  scope: tray/headless
+  summary: Headless: menú vacío (GetGroupProperties), modelo "?" en tooltip, sin sonido final, iconos de estado con formas distintas y sin icono de app.
+  file: specs/bugs/BUG-2026-09-15T182500-headless-tray-refinements.md
 summary:
-  total: 5
+  total: 6
   fixed: 4
   deferred: 0
   wontfix: 0
-  open: 1
+  open: 2

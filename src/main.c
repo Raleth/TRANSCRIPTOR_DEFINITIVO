@@ -3,6 +3,7 @@
 #include "config.h"
 #include "controller.h"
 #include "download.h"
+#include "notify.h"
 #include "gui.h"
 #include "tray.h"
 #include "process.h"
@@ -235,6 +236,13 @@ auto_on_event (const ControllerEvent *ev, gpointer user_data)
         break;
     case CONTROLLER_EVENT_FINISHED:
         tray_set_state ((ctx->ok > 0) ? TRAY_STATE_DONE : TRAY_STATE_ERROR);
+        /* notificación + sonido igual que la GUI: éxito con sonido */
+        if (ctx->ok > 0)
+            notify_send ("Ana Transcriptor",
+                         "Transcripción terminada", TRUE);
+        else
+            notify_send ("Ana Transcriptor",
+                         "No se pudo completar la transcripción", FALSE);
         g_application_release (ctx->app);
         g_application_quit (ctx->app);
         break;
@@ -258,6 +266,8 @@ auto_open (GApplication *app, GFile **files, gint n_files,
         return;
     }
     ctx->ran = TRUE;
+    /* tooltip del tray: modelo en uso (catálogo o personalizado) */
+    tray_set_model (ctx->job->model_path);
     /* GtkApplication: sin ventanas, run() saldría al instante y el lote
      * moriría sin icono. hold() mantiene el main loop hasta FINISHED. */
     g_application_hold (app);
