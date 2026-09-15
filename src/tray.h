@@ -34,4 +34,7 @@ void tray_set_state (TrayState state);
 /* Progreso del trabajo en curso (nombre visible y % global del lote). */
 void tray_set_progress (const char *file, int percent);
 
+/* Modelo en uso para el tooltip (ruta o id; se muestra su basename). */
+void tray_set_model (const char *model);
+
 #endif /* TRAY_H */

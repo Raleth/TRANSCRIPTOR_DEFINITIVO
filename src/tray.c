@@ -12,6 +12,7 @@
  */
 #include "tray.h"
 #include "gui.h"
+#include "controller.h"
 
 #include <string.h>
 #include <unistd.h>
@@ -27,6 +28,7 @@
 #define MENU_ESTADO  2
 #define MENU_PROGRESO 3
 #define MENU_SALIR   4
+#define MENU_CANCELAR 5
 
 static const char *TRAY_XML =
     "<node>"
@@ -53,6 +55,7 @@ static const char *TRAY_XML =
     "    <property name='Status' type='s' access='read'/>"
     "    <property name='WindowId' type='i' access='read'/>"
     "    <property name='IconName' type='s' access='read'/>"
+    "    <property name='ToolTip' type='(sa(iiay)ss)' access='read'/>"
     "    <property name='Menu' type='o' access='read'/>"
     "    <property name='ItemIsMenu' type='b' access='read'/>"
     "  </interface>"
@@ -117,6 +120,7 @@ static GApplication *tray_app = NULL;
 static TrayState tray_state_val = TRAY_STATE_IDLE;
 static gchar *tray_file = NULL; /* basename del archivo en curso */
 static int tray_percent = -1;   /* % global del lote; -1 = sin dato */
+static gchar *tray_model = NULL; /* basename del modelo en uso (e03s02) */
 static guint tray_revision = 1;
 
 static const char *
@@ -166,6 +170,35 @@ menu_item (gint id, const char *label, gboolean enabled, gboolean visible)
                           g_variant_new_int32 (0));
 }
 
+/* Tooltip SNI (e03s02): función independiente de build_layout(); compone
+ * título y descripción solo desde el estado del tray. */
+static GVariant *
+build_tooltip (void)
+{
+    GVariantBuilder icon_pixmap;
+    g_variant_builder_init (&icon_pixmap, G_VARIANT_TYPE ("a(iiay)"));
+
+    gchar *desc = NULL;
+    if (tray_state_val == TRAY_STATE_WORKING) {
+        const char *modelo = (tray_model != NULL) ? tray_model : "?";
+        if (tray_file != NULL && tray_percent >= 0)
+            desc = g_strdup_printf ("Transcribiendo… %s (%d%%) — Modelo: %s",
+                                    tray_file, tray_percent, modelo);
+        else if (tray_file != NULL)
+            desc = g_strdup_printf ("Transcribiendo… %s — Modelo: %s",
+                                    tray_file, modelo);
+        else
+            desc = g_strdup_printf ("Transcribiendo… — Modelo: %s", modelo);
+    } else {
+        desc = g_strdup (state_label (tray_state_val));
+    }
+
+    GVariant *tip = g_variant_new ("(sa(iiay)ss)", "", &icon_pixmap,
+                                   APP_TITLE, desc);
+    g_free (desc);
+    return tip;
+}
+
 static GVariant *
 build_layout (void)
 {
@@ -189,6 +222,10 @@ build_layout (void)
     if (prog != NULL)
         g_variant_builder_add_value (&kids,
             menu_item (MENU_PROGRESO, prog, FALSE, TRUE));
+    /* e03s02: cancelar solo activa mientras hay transcripción */
+    g_variant_builder_add_value (&kids,
+        menu_item (MENU_CANCELAR, "Cancelar transcripción",
+                   tray_state_val == TRAY_STATE_WORKING, TRUE));
     g_variant_builder_add_value (&kids,
         menu_item (MENU_SALIR, "Salir", TRUE, TRUE));
     g_free (prog);
@@ -207,6 +244,10 @@ handle_menu_click (gint id)
     switch (id) {
     case MENU_ABRIR:
         gui_present (tray_app);
+        break;
+    case MENU_CANCELAR:
+        /* e03s02: caso propio, sin tocar abrir/salir */
+        controller_cancel ();
         break;
     case MENU_SALIR:
         g_application_quit (tray_app);
@@ -254,6 +295,8 @@ sni_property (const char *name)
         return g_variant_new_int32 (0);
     if (g_strcmp0 (name, "IconName") == 0)
         return g_variant_new_string (state_icon (tray_state_val));
+    if (g_strcmp0 (name, "ToolTip") == 0)
+        return build_tooltip ();
     if (g_strcmp0 (name, "Menu") == 0)
         return g_variant_new_object_path (MENU_PATH);
     if (g_strcmp0 (name, "ItemIsMenu") == 0)
@@ -378,7 +421,10 @@ tray_method_call (GDBusConnection *connection,
         if (id == MENU_ESTADO)
             inner = g_variant_new_string (state_label (tray_state_val));
         else if (g_strcmp0 (name, "enabled") == 0)
-            inner = g_variant_new_boolean (id == MENU_ABRIR || id == MENU_SALIR);
+            inner = g_variant_new_boolean (
+                id == MENU_ABRIR || id == MENU_SALIR ||
+                (id == MENU_CANCELAR &&
+                 tray_state_val == TRAY_STATE_WORKING));
         else
             inner = g_variant_new_string ("");
         g_dbus_method_invocation_return_value (
@@ -504,6 +550,7 @@ tray_shutdown (void)
     g_clear_object (&tray_bus);
     sni_ready = FALSE;
     g_clear_pointer (&tray_file, g_free);
+    g_clear_pointer (&tray_model, g_free);
 }
 
 void
@@ -520,6 +567,7 @@ tray_set_state (TrayState state)
     if (sni_ready) {
         tray_emit ("NewIcon");
         tray_emit ("NewStatus");
+        tray_emit ("NewToolTip");
     }
     tray_bump_menu ();
 }
@@ -530,6 +578,19 @@ tray_set_progress (const char *file, int percent)
     g_free (tray_file);
     tray_file = (file != NULL) ? g_path_get_basename (file) : NULL;
     tray_percent = percent;
+    if (sni_ready)
+        tray_emit ("NewToolTip");
     tray_bump_menu ();
+}
+
+/* e03s02: modelo en uso para el tooltip (basename; catálogo o personalizado). */
+void
+tray_set_model (const char *model)
+{
+    g_free (tray_model);
+    tray_model = (model != NULL && *model != '\0')
+                     ? g_path_get_basename (model) : NULL;
+    if (sni_ready)
+        tray_emit ("NewToolTip");
 }
 

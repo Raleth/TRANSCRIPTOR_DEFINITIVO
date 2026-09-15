@@ -1,7 +1,7 @@
 id: e03
 title: "System Tray / Notification Area"
 wsjf: 3.0
-total_bcps: 8
+total_bcps: 11
 status: done
 stories:
   - id: e03s01
@@ -11,3 +11,10 @@ stories:
     delta: ADDED
     status: done
     tasks: "e03s01-tasks.yaml"
+  - id: e03s02
+    title: "Tooltip del icono (archivo, modelo, progreso) y cancelar transcripción desde el menú"
+    bcps: 3
+    risk: P2
+    delta: ADDED
+    status: planned
+    tasks: "e03s02-tasks.yaml"

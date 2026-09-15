@@ -1,0 +1,39 @@
+story_id: e03s02
+title: "Tooltip del icono (archivo, modelo, progreso) y cancelar transcripción desde el menú"
+status: planned
+bcps: 3
+risk: P2
+acceptance_criteria:
+  - "Al pasar el ratón sobre el icono de bandeja, el tooltip muestra: nombre del archivo en transcripción, modelo usado (del catálogo o personalizado) y progreso en %."
+  - "En reposo (sin transcripción activa) el tooltip muestra el estado general ('En espera'), sin datos de archivo ni progreso."
+  - "El menú contextual del icono ofrece: Abrir Ana Transcriptor, Cancelar transcripción, Salir; 'Cancelar transcripción' solo está activa mientras hay una transcripción en curso."
+  - "Clic izquierdo sobre el icono abre la ventana principal (ya implementado en e03s01, se mantiene)."
+  - "Cada capacidad es una función independiente: construir el tooltip no comparte código con construir el layout del menú, y cancelar no toca el código de abrir/salir."
+tasks:
+  - id: 1
+    description: "Tooltip SNI: propiedad 'ToolTip' (tipo (sa(iiay)ss)) en TRAY_XML y sni_property(); función build_tooltip() independiente que compone título+descripción desde el estado del tray (tray_file, tray_percent) y un nuevo campo modelo (tray_set_model()); emitir señal NewToolTip tras cada cambio de estado/progreso. Degradación: watchers sin ToolTip simplemente lo ignoran."
+    verify: "./build.sh linux --no-test && ./test.sh --test models_test"
+    status: passing
+    risk: P2
+    security: low
+    allure:
+      severity: high
+      categories: ["OS Integration"]
+  - id: 2
+    description: "API de cancelación en controller: controller_cancel() que activa una bandera atómica; el worker del lote la comprueba ANTES de procesar cada archivo y publica CONTROLLER_EVENT_FINISHED anticipado si estaba activa. ponytail: la cancelación es entre archivos — whisper_full no tiene abort mid-file; upgrade path si se necesita corte instantáneo: callback de progreso que haga longjmp no es viable, se requeriría proceso hijo separado."
+    verify: "./test.sh --group integration"
+    status: passing
+    risk: P2
+    security: low
+    allure:
+      severity: high
+      categories: ["OS Integration", "Core"]
+  - id: 3
+    description: "Cableado del menú: nuevo id MENU_CANCELAR en tray.c con caso propio en handle_menu_click() que llama controller_cancel(); etiqueta 'Cancelar transcripción' habilitada solo con tray_state_val == TRAY_STATE_WORKING (los ids y casos existentes Abrir/Estado/Progreso/Salir no se modifican); GetLayout y GetProperty ya genéricos, solo añade la entrada del catálogo."
+    verify: "./build.sh linux --no-test && ./test.sh"
+    status: passing
+    risk: P2
+    security: low
+    allure:
+      severity: medium
+      categories: ["OS Integration"]
