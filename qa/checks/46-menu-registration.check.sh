@@ -30,4 +30,15 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate "$desktop" || fail "desktop-file-validate reporta errores"
 fi
 
+# BUG-2026-09-15T164500: Plasma 6 solo lanza el servicemenu si el .desktop
+# es ejecutable (o root-owned). Debe ser 755 en el repo y en la instalación.
+# ponytail: verificamos la copia por usuario si existe; otras ubicaciones
+# quedan fuera del alcance del check.
+[ -x "$repo/data/anatrans-servicemenu.desktop" ] \
+    || fail "anatrans-servicemenu.desktop sin bit de ejecución (Plasma 6 lo exige)"
+installed="$HOME/.local/share/kio/servicemenus/anatrans-servicemenu.desktop"
+if [ -f "$installed" ] && [ ! -x "$installed" ]; then
+    fail "copia instalada sin bit de ejecución: chmod +x $installed"
+fi
+
 echo "OK menu-registration: acción 'Transcribir automáticamente' registrada con --auto %F y MIME types"

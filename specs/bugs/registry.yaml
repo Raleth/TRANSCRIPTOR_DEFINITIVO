@@ -20,9 +20,16 @@ bugs:
   scope: build/compilacion
   summary: g_free(base) sobre un literal en verify_sha256 (download.c) genera warnings -Wdiscarded-qualifiers y es comportamiento indefinido.
   file: specs/bugs/BUG-2026-09-15T124500-gfree-literal-download.md
+- bug_id: BUG-2026-09-15T164500
+  date: 2026-09-15
+  severity: medium
+  priority: high
+  scope: menu-contextual/plasma
+  summary: Servicemenu KDE sin bit de ejecución (644); Plasma 6 exige +x y rechaza lanzar "Transcribir".
+  file: specs/bugs/BUG-2026-09-15T164500-servicemenu-sin-ejecucion.md
 summary:
-  total: 3
-  fixed: 3
+  total: 4
+  fixed: 4
   deferred: 0
   wontfix: 0
   open: 0

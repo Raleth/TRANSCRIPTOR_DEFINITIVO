@@ -1,4 +1,9 @@
 # [PROYECTO] Menú contextual nativo de KDE/Dolphin (e02).
+# Instalación manual (Plasma 6):
+#   install -m 755 data/anatrans-servicemenu.desktop \
+#           ~/.local/share/kio/servicemenus/ && kbuildsycoca6
+# El bit de ejecución es OBLIGATORIO: Plasma 6 rechaza servicemenus
+# no ejecutables (BUG-2026-09-15T164500).
 # Service menu: entrada de primer nivel "Transcribir" en el clic derecho,
 # visible solo sobre los MIME types declarados. %F entrega todas las rutas
 # seleccionadas en una sola invocación de `transcriptor --auto %F` (argv,
