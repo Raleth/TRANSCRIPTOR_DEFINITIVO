@@ -25,3 +25,10 @@ epics:
     capsule_dir: "epics/archive/e02-menu-contextual"
     file: "epics/archive/e02-menu-contextual/epic.yaml"
     note: "Punto de entrada nativo del SO hacia la cola existente; instancia única GLib y registro freedesktop; Windows diferido."
+  - id: e03
+    title: "System Tray / Notification Area"
+    wsjf: 3.0
+    bcps: 8
+    capsule_dir: "epics/e03-system-tray"
+    file: "epics/e03-system-tray/epic.yaml"
+    note: "SNI + DBusMenu sobre GDBus; notificaciones y sonido estándar; sin dependencias nuevas."
