@@ -2,8 +2,8 @@
 # Service menu: entrada de primer nivel "Transcribir" en el clic derecho,
 # visible solo sobre los MIME types declarados. %F entrega todas las rutas
 # seleccionadas en una sola invocación de `transcriptor --auto %F` (argv,
-# sin shell). Instalación: ~/.local/share/kio/servicemenus/ (Plasma 6) o
-# ~/.local/share/kservices5/ServiceMenus/ (Plasma 5), + kbuildsycoca6.
+# sin shell). Instalación: ~/.local/share/kio/servicemenus/ (Plasma 6),
+# + kbuildsycoca6.
 [Desktop Entry]
 Type=Service
 ServiceTypes=KonqPopupMenu/Plugin
