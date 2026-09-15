@@ -6,9 +6,23 @@ bugs:
   scope: build/vinculacion
   summary: La libvulkan de vcpkg (sin WSI Wayland) ensombrece la del sistema en el RUNPATH y GTK4 del sistema falla al resolver vkCreateWaylandSurfaceKHR.
   file: specs/bugs/BUG-2026-09-08T165527-vulkan-loader-shadows-gtk.md
+- bug_id: BUG-2026-09-15T123000
+  date: 2026-09-15
+  severity: medium
+  priority: high
+  scope: modelos/descarga
+  summary: ggml-large-v3-turbo truncado (45% del tamaño real) por descarga curl sin --fail ni verificación; models_is_downloaded solo comprueba existencia.
+  file: specs/bugs/BUG-2026-09-15T123000-modelo-turbo-truncado.md
+- bug_id: BUG-2026-09-15T124500
+  date: 2026-09-15
+  severity: low
+  priority: medium
+  scope: build/compilacion
+  summary: g_free(base) sobre un literal en verify_sha256 (download.c) genera warnings -Wdiscarded-qualifiers y es comportamiento indefinido.
+  file: specs/bugs/BUG-2026-09-15T124500-gfree-literal-download.md
 summary:
-  total: 1
-  fixed: 1
+  total: 3
+  fixed: 3
   deferred: 0
   wontfix: 0
   open: 0

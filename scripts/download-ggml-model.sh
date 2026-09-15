@@ -118,11 +118,11 @@ if [ -f "ggml-$model.bin" ]; then
 fi
 
 if [ -x "$(command -v wget2)" ]; then
-    wget2 --no-config --progress bar -O ggml-"$model".bin $src/$pfx-"$model".bin
+    wget2 --no-config --progress bar --continue --tries=3 -O ggml-"$model".bin $src/$pfx-"$model".bin
 elif [ -x "$(command -v curl)" ]; then
-    curl -L --output ggml-"$model".bin $src/$pfx-"$model".bin
+    curl -L --fail --retry 3 --continue-at - --output ggml-"$model".bin $src/$pfx-"$model".bin
 elif [ -x "$(command -v wget)" ]; then
-    wget --no-config --quiet --show-progress -O ggml-"$model".bin $src/$pfx-"$model".bin
+    wget --no-config --quiet --show-progress --continue --tries=3 -O ggml-"$model".bin $src/$pfx-"$model".bin
 else
     printf "Either wget2, curl, or wget is required to download models.\n"
     exit 1

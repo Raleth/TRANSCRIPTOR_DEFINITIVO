@@ -176,7 +176,6 @@ verify_sha256 (const char *path, const char *sums_path, const char *asset,
     gchar *actual_line = run_capture (argv, &status, error);
     if (actual_line == NULL) {
         g_free (expected);
-        g_free (base);
         return FALSE;
     }
     gchar *actual = g_strndup (actual_line, strcspn (actual_line, " \t\n"));
