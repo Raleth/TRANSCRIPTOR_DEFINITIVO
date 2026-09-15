@@ -27,9 +27,16 @@ bugs:
   scope: menu-contextual/plasma
   summary: Servicemenu KDE sin bit de ejecución (644); Plasma 6 exige +x y rechaza lanzar "Transcribir".
   file: specs/bugs/BUG-2026-09-15T164500-servicemenu-sin-ejecucion.md
+- bug_id: BUG-2026-09-15T171500
+  date: 2026-09-15
+  severity: medium
+  priority: high
+  scope: tray/modo-auto
+  summary: "--auto headless sin tray_init ni hold: GtkApplication sin ventanas salía al instante y el icono nunca aparecía."
+  file: specs/bugs/BUG-2026-09-15T171500-auto-sin-icono-tray.md
 summary:
-  total: 4
+  total: 5
   fixed: 4
   deferred: 0
   wontfix: 0
-  open: 0
+  open: 1

@@ -499,6 +499,13 @@ on_bus_acquired (GDBusConnection *connection, const char *name,
 }
 
 static void
+on_name_acquired (GDBusConnection *connection, const char *name,
+                  gpointer user_data)
+{
+    (void) connection; (void) user_data;
+}
+
+static void
 on_name_lost (GDBusConnection *connection, const char *name,
               gpointer user_data)
 {
@@ -530,7 +537,8 @@ tray_init (GApplication *app)
                                        (int) getpid ());
     tray_owner_id = g_bus_own_name (G_BUS_TYPE_SESSION, own_name,
                                     G_BUS_NAME_OWNER_FLAGS_NONE,
-                                    on_bus_acquired, NULL, on_name_lost,
+                                    on_bus_acquired, on_name_acquired,
+                                    on_name_lost,
                                     NULL, NULL);
     g_free (own_name);
 }

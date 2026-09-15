@@ -19,10 +19,12 @@
 static void
 write_fake_ffmpeg (const char *path)
 {
-    /* tarda 2 s y falla: ventana para detectar el nombre de bus */
+    /* tarda 3 s y falla: ventana para detectar el nombre de bus. El modelo
+     * debe ser REAL (la carga precede a la conversión): uno inválido aborta
+     * el lote en milisegundos y no hay nada que observar. */
     gchar *script = g_strdup_printf (
         "#!/bin/sh\n"
-        "sleep 2\n"
+        "sleep 3\n"
         "exit 1\n");
     g_assert_true (g_file_set_contents (path, script, -1, NULL));
     g_assert_cmpint (g_chmod (path, 0755), ==, 0);
@@ -63,6 +65,15 @@ sni_name_present (void)
 }
 
 static void
+on_wait_done (GObject *proc, GAsyncResult *res, gpointer user_data)
+{
+    GError *err = NULL;
+    g_subprocess_wait_finish (G_SUBPROCESS (proc), res, &err);
+    g_assert_no_error (err);
+    g_main_loop_quit ((GMainLoop *) user_data);
+}
+
+static void
 test_auto_registers_tray (void)
 {
     if (g_getenv ("DBUS_SESSION_BUS_ADDRESS") == NULL)
@@ -82,7 +93,18 @@ test_auto_registers_tray (void)
     const char *bin = TRANSRIPTOR_BIN;
     g_assert_true (g_file_test (bin, G_FILE_TEST_IS_EXECUTABLE));
 
-    gchar *model = g_build_filename (dir, "no-existe.bin", NULL);
+    /* modelo real: la carga del modelo precede a la conversión y un
+     * modelo inválido mata el lote al instante (sin ventana observable) */
+    gchar *model = g_build_filename (g_get_user_data_dir (), "anatrans",
+                                     "models", "ggml-small.bin", NULL);
+    if (!g_file_test (model, G_FILE_TEST_IS_REGULAR)) {
+        g_test_skip ("sin modelo real descargado; no hay ventana que observar");
+        g_free (model);
+        g_free (dir);
+        g_free (ffmpeg);
+        g_free (wav);
+        return;
+    }
     gchar *out_dir = g_build_filename (dir, "out", NULL);
     gchar *cmd = g_strdup_printf (
         "%s --auto %s", bin, wav);
@@ -93,7 +115,8 @@ test_auto_registers_tray (void)
     GError *err = NULL;
     GSubprocess *proc = g_subprocess_newv (
         (const gchar *const *) g_strsplit (cmd, " ", 0),
-        G_SUBPROCESS_FLAGS_NONE, &err);
+        G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+        &err);
     g_assert_no_error (err);
     g_free (cmd);
 
@@ -107,16 +130,12 @@ test_auto_registers_tray (void)
     g_assert_true (visible);
 
     /* el proceso termina solo al finalizar el lote */
-    gint status = 0;
-    GTimer *timer = g_timer_new ();
-    while (!g_subprocess_get_if_exited (proc)) {
-        g_assert_cmpfloat (g_timer_elapsed (timer, NULL), <, 30.0);
-        g_usleep (G_USEC_PER_SEC / 10);
-    }
-    status = g_subprocess_get_exit_status (proc);
-    g_assert_cmpint (status, ==, 0 ? 0 : 1); /* el archivo falla con ffmpeg falso */
-
-    g_timer_destroy (timer);
+    GMainLoop *espera = g_main_loop_new (NULL, FALSE);
+    g_subprocess_wait_async (proc, NULL, on_wait_done, espera);
+    g_main_loop_run (espera);
+    g_assert_true (g_subprocess_get_if_exited (proc));
+    g_assert_cmpint (g_subprocess_get_exit_status (proc), ==, 1); /* falla con ffmpeg falso */
+    g_main_loop_unref (espera);
     g_object_unref (proc);
     g_strfreev (env);
     g_free (ffmpeg);
