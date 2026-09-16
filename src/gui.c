@@ -1121,12 +1121,12 @@ start_processing (AppState *st)
         g_free (model);
         return FALSE;
     }
-    g_free (model);
-
-    /* Tray: trabajo activo. Reset del rastreo de fallos del lote. */
+    /* Tray: trabajo activo. Reset del rastreo de fallos del lote.
+     * tray_set_model() va ANTES de liberar: usa el puntero. */
     tray_set_state (TRAY_STATE_WORKING);
     tray_set_progress (NULL, -1);
     tray_set_model (model);
+    g_free (model);
     g_clear_pointer (&tray_last_failed, g_free);
     if (tray_idle_timer != 0) {
         g_source_remove (tray_idle_timer);

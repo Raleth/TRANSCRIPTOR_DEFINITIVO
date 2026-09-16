@@ -17,3 +17,5 @@ vcpkg/
 
 # Catálogos de traducción compilados (se regeneran con scripts/build-mo.sh)
 locale/
+
+*.html

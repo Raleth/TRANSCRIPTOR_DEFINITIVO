@@ -13,6 +13,7 @@
 #include "tray.h"
 #include "gui.h"
 #include "controller.h"
+#include "models.h"
 
 #include <string.h>
 #include <unistd.h>
@@ -658,13 +659,37 @@ tray_set_progress (const char *file, int percent)
     tray_bump_menu ();
 }
 
-/* e03s02: modelo en uso para el tooltip (basename; catálogo o personalizado). */
+/* Nombre visible del modelo para el tooltip: si es uno del catálogo
+ * (id directo o ruta "ggml-<id>.bin") devuelve su etiqueta de la GUI
+ * (Preciso / Equilibrado / Rápido); si es personalizado, el basename. */
+static gchar *
+model_display_name (const char *input)
+{
+    if (input == NULL || *input == '\0')
+        return NULL;
+    const KnownModel *m = models_find (input);
+    if (m != NULL)
+        return g_strdup (m->label);
+    gchar *base = g_path_get_basename (input);
+    if (g_str_has_prefix (base, "ggml-") && g_str_has_suffix (base, ".bin")) {
+        gchar *id = g_strndup (base + 5, strlen (base) - 5 - 4);
+        m = models_find (id);
+        g_free (id);
+        if (m != NULL) {
+            g_free (base);
+            return g_strdup (m->label);
+        }
+    }
+    return base;
+}
+
+/* e03s02: modelo en uso para el tooltip (etiqueta del catálogo o nombre
+ * de archivo si es personalizado). */
 void
 tray_set_model (const char *model)
 {
     g_free (tray_model);
-    tray_model = (model != NULL && *model != '\0')
-                     ? g_path_get_basename (model) : NULL;
+    tray_model = model_display_name (model);
     if (sni_ready)
         tray_emit ("NewToolTip");
 }
