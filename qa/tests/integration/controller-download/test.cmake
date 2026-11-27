@@ -1,3 +1,8 @@
+# Las fixtures ejecutan scripts POSIX; el instalador prueba el binario Linux.
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    return()
+endif()
+
 ana_add_test(
     NAME controller_download_test
     CATEGORY integration
@@ -18,5 +23,5 @@ ana_add_test(
         "${PROJECT_SOURCE_DIR}/src/fmt_docx.c"
         "${PROJECT_SOURCE_DIR}/src/fmt_pdf.c"
         "${PROJECT_SOURCE_DIR}/src/backend.c"
-    LIBRARIES PkgConfig::GTK4 whisper libzip::zip
+    LIBRARIES PkgConfig::ANA_GTK whisper libzip::zip
 )

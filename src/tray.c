@@ -16,7 +16,11 @@
 #include "models.h"
 
 #include <string.h>
+#ifdef _WIN32
+#include <process.h>
+#else
 #include <unistd.h>
+#endif
 
 #define SNI_PATH   "/StatusNotifierItem"
 #define MENU_PATH  "/StatusNotifierMenu"
@@ -602,7 +606,11 @@ tray_init (GApplication *app)
 
     /* Nombre único por instancia, convención SNI (PID). */
     gchar *own_name = g_strdup_printf ("org.kde.StatusNotifierItem-%d-1",
+#ifdef _WIN32
+                                       (int) _getpid ());
+#else
                                        (int) getpid ());
+#endif
     tray_owner_id = g_bus_own_name (G_BUS_TYPE_SESSION, own_name,
                                     G_BUS_NAME_OWNER_FLAGS_NONE,
                                     on_bus_acquired, on_name_acquired,

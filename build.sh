@@ -1,101 +1,138 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# build.sh — compilación simplificada de Ana-Trans con un solo comando.
-#
-# Uso:
-#   ./build.sh linux              compila la versión Linux (build/linux)
-#   ./build.sh windows            compila la versión Windows (build/windows)
-#   ./build.sh <target> --no-clean  conserva la build anterior ( incremental)
-#   ./build.sh <target> --no-test   compila sin ejecutar los tests
-#   ./build.sh clean <target>       solo borra build/<target>
-#
-# Por defecto cada compilación BORRA build/<target> antes de configurar, de
-# modo que nunca quedan artefactos de una build anterior mezclados. Los
-# binarios de las dependencias (vcpkg_installed/) se conservan: no se
-# recompilan GTK, ffmpeg ni whisper.cpp.
-# Los tests de qa/tests/ se compilan siempre y, salvo --no-test, se ejecutan
-# con ctest al terminar.
-
-repo="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+repo="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
 
 usage() {
-    sed -n '3,17p' "$0"
+    cat <<'HELP'
+Uso:
+  build.sh <linux|windows> [--debug] [--clean] [--no-test]
+  build.sh clean [linux|windows] [--debug]
+  build.sh help
+
+Release por defecto. Las compilaciones son incrementales (--no-clean).
+--clean recrea el directorio del preset antes de configurar.
+--no-test omite la compilación y ejecución de los tests.
+clean sin plataforma usa la del host. Se conservan las dependencias de vcpkg.
+HELP
 }
 
-target=""
-no_clean=0
-run_tests=1
-clean_only=0
+fail() {
+    printf 'build.sh: %s\n' "$*" >&2
+    exit 2
+}
 
-while [ $# -gt 0 ]; do
+if [[ "${1:-help}" == help || "${1:-}" == -h || "${1:-}" == --help ]]; then
+    usage
+    exit 0
+fi
+
+clean_only=0
+clean_first=0
+debug=0
+testing=ON
+if [[ "$1" == clean ]]; then
+    clean_only=1
+    shift
+fi
+
+target=""
+if [[ "${1:-}" == linux || "${1:-}" == windows ]]; then
+    target="$1"
+    shift
+fi
+while [[ $# -gt 0 ]]; do
     case "$1" in
-        linux|windows) target="$1" ;;
-        clean) clean_only=1 ;;
-        --no-clean) no_clean=1 ;;
-        --no-test) run_tests=0 ;;
-        -h|--help) usage; exit 0 ;;
-        *) echo "build.sh: opción desconocida: $1" >&2; usage >&2; exit 2 ;;
+        help|-h|--help) usage; exit 0 ;;
+        --debug) debug=1 ;;
+        --clean) clean_first=1 ;;
+        --no-clean) clean_first=0 ;;
+        --no-test) testing=OFF ;;
+        *) fail "opción desconocida: $1 (consulta build.sh help)" ;;
     esac
     shift
 done
 
-if [ -z "$target" ]; then
-    echo "build.sh: falta el objetivo (linux o windows)" >&2
-    usage >&2
-    exit 2
-fi
+case "$(uname -s)" in
+    Linux) host=linux ;;
+    MINGW*|MSYS*|CYGWIN*|Windows_NT) host=windows ;;
+    *) fail "sistema anfitrión sin preset (consulta README.es.md)" ;;
+esac
 
-build_dir="$repo/build/$target"
-
-# El preset de Windows solo existe en un host Windows.
-if [ "$target" = "windows" ]; then
-    case "$(uname -s)" in
-        MINGW*|MSYS*|CYGWIN*|Windows_NT) ;;
-        *)
-            echo "build.sh: 'windows' solo se puede compilar desde Windows (host: $(uname -s))" >&2
-            exit 2
-            ;;
+if [[ "$clean_only" == 1 ]]; then
+    [[ "$clean_first" == 0 && "$testing" == ON ]] || fail "clean admite únicamente la plataforma y --debug"
+    target="${target:-$host}"
+else
+    [[ -n "$target" ]] || fail "indica linux o windows (consulta build.sh help)"
+    [[ "$target" == "$host" ]] || fail "el preset $target requiere un host $target"
+    case "$(uname -m)" in
+        x86_64|amd64|AMD64) ;;
+        *) fail "los presets requieren un host x64" ;;
     esac
 fi
 
-remove_build_dir() {
-    if [ -d "$build_dir" ]; then
-        echo "Borrando la build anterior: $build_dir"
-        rm -rf "$build_dir"
-        echo "Build anterior eliminada correctamente."
-    else
-        echo "No hay build previa en $build_dir"
-    fi
+preset="$target"
+if [[ "$debug" == 1 ]]; then
+    preset="$preset-debug"
+fi
+build_dir="$repo/build/$preset"
+
+require() {
+    command -v "$1" >/dev/null 2>&1 || fail "falta $1 en PATH (consulta README.es.md)"
 }
 
-if [ "$clean_only" -eq 1 ]; then
-    remove_build_dir
+clean_build() {
+    if [[ ! -e "$build_dir" && ! -L "$build_dir" ]]; then
+        printf 'No hay build en %s\n' "$build_dir"
+        return
+    fi
+    if [[ -L "$repo/build" || -L "$build_dir" || ! -f "$build_dir/CMakeCache.txt" ]] ||
+       ! grep -Fxq "CMAKE_HOME_DIRECTORY:INTERNAL=$repo" "$build_dir/CMakeCache.txt"; then
+        fail "no se reconoce un directorio de CMake de este repositorio: $build_dir"
+    fi
+    printf 'Limpiando %s\n' "$build_dir"
+    cmake -E rm -r -- "$build_dir"
+}
+
+require cmake
+if [[ "$host" == windows ]]; then
+    require cygpath
+    repo="$(cygpath -am "$repo")"
+    build_dir="$repo/build/$preset"
+fi
+if [[ "$clean_only" == 1 ]]; then
+    clean_build
     exit 0
 fi
 
-cd "$repo"
-
-if [ "$no_clean" -eq 0 ]; then
-    remove_build_dir
+require git
+require ninja
+if [[ "$testing" == ON ]]; then
+    require ctest
 fi
-
-echo "Configurando ($target)…"
-cmake --preset "$target"
-
-echo "Compilando…"
-cmake --build --preset "$target"
-
-echo
-if [ "$run_tests" -eq 1 ]; then
-    echo "Ejecutando tests (ctest)…"
-    ctest --test-dir "$build_dir" --output-on-failure
+if [[ "$host" == linux ]]; then
+    for tool in curl tar zip unzip pkg-config make; do
+        require "$tool"
+    done
 else
-    echo "Tests omitidos (--no-test)."
+    require cl.exe
 fi
 
-echo
-case "$target" in
-    linux)   echo "Listo: $build_dir/transcriptor" ;;
-    windows) echo "Listo: $build_dir/transcriptor.exe" ;;
-esac
+cd "$repo"
+cmake --list-presets >/dev/null
+if [[ "$clean_first" == 1 ]]; then
+    clean_build
+fi
+
+cmake --preset "$preset" -DBUILD_TESTING="$testing"
+cmake --build --preset "$preset"
+if [[ "$testing" == ON ]]; then
+    ctest --preset "$preset"
+fi
+
+executable="$build_dir/transcriptor"
+if [[ "$target" == windows ]]; then
+    executable="$executable.exe"
+fi
+[[ -f "$executable" ]] || fail "falta el ejecutable esperado: $executable"
+printf 'Listo en %s\n' "$executable"

@@ -7,8 +7,7 @@
  * ========================================================================== */
 
 #include "models.h"
-
-#include <glib/gstdio.h>
+#include "resource_path.h"
 
 /* dependencias (GLib) */
 #include <glib/gstdio.h>
@@ -123,13 +122,12 @@ models_download (const char *id, GError **error)
         g_remove (existing);
     g_free (existing);
 
-    /* ubicación del script (definida por CMake en MODELS_SCRIPT_DIR) */
-#ifdef MODELS_SCRIPT_DIR
-    const char *script_dir = MODELS_SCRIPT_DIR;
-#else
-    const char *script_dir = "scripts"; /* último recurso: CWD */
+    gchar *script = NULL;
+#ifdef ANATRANS_INSTALL_DATA_FROM_BIN
+    script = resource_path ("download-ggml-model.sh");
 #endif
-    gchar *script = g_build_filename (script_dir, "download-ggml-model.sh", NULL);
+    if (script == NULL)
+        script = g_build_filename ("scripts", "download-ggml-model.sh", NULL);
 
     if (!g_file_test (script, G_FILE_TEST_IS_REGULAR)) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,

@@ -24,6 +24,9 @@ function(ana_add_test)
         target_link_libraries(${QA_NAME} PRIVATE ${QA_LIBRARIES})
     endif()
     target_compile_features(${QA_NAME} PRIVATE c_std_17)
+    if(MSVC)
+        target_compile_options(${QA_NAME} PRIVATE /utf-8)
+    endif()
 
     # Todos los tests que usan i18n dependen del target i18n_mo
     if(TARGET i18n_mo)

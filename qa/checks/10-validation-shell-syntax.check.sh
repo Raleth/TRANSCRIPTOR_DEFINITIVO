@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# qa:description=Valida sintaxis de scripts shell (sh -n / bash -n)
+# qa:description=Valida sintaxis de cada script con la shell de su shebang
 set -u
 repo="${QA_REPO_ROOT:-$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)}"
 err=0
 # Recolecta todos los .sh del proyecto (excluye vcpkg y build)
-mapfile -t files < <(find "$repo" -type f -name '*.sh' \
-    -not -path "$repo/build/*" \
-    -not -path "$repo/vcpkg/*" \
-    -not -path "$repo/vcpkg_installed/*" \
-    -not -path "$repo/.cache/*" | sort)
+mapfile -t files < <(find "$repo" \
+    \( -path "$repo/build" -o -path "$repo/vcpkg" -o -path "$repo/vcpkg_installed" -o -path "$repo/.cache" \) -prune \
+    -o -type f -name '*.sh' -print | sort)
 
 if [ "${#files[@]}" -eq 0 ]; then
     echo "shell-syntax: no se encontraron .sh"
@@ -17,20 +15,16 @@ fi
 
 for f in "${files[@]}"; do
     rel="${f#$repo/}"
-    if ! sh -n "$f" 2>&1; then
-        echo "FAIL shell-syntax: sh -n $rel"
-        err=1
-    else
-        echo "OK sh -n $rel"
+    interpreter=sh
+    IFS= read -r shebang < "$f"
+    if [[ "$shebang" == '#!'*bash* ]]; then
+        interpreter=bash
     fi
-    # bash -n solo si bash disponible y script es bash
-    if command -v bash >/dev/null 2>&1; then
-        if head -n1 "$f" | grep -q 'bash'; then
-            if ! bash -n "$f" 2>&1; then
-                echo "FAIL shell-syntax: bash -n $rel"
-                err=1
-            fi
-        fi
+    if "$interpreter" -n "$f" 2>&1; then
+        echo "OK $interpreter -n $rel"
+    else
+        echo "FAIL shell-syntax: $interpreter -n $rel"
+        err=1
     fi
 done
 exit "$err"

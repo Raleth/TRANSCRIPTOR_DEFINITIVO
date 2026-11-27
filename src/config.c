@@ -147,7 +147,12 @@ config_get_ffmpeg_bin (void)
 #ifdef VCPKG_FFMPEG_TOOLS_DIR
     static gchar *vcpkg_bin = NULL;
     if (vcpkg_bin == NULL) {
-        gchar *candidate = g_build_filename (VCPKG_FFMPEG_TOOLS_DIR, "ffmpeg", NULL);
+#ifdef G_OS_WIN32
+        const char *ffmpeg_name = "ffmpeg.exe";
+#else
+        const char *ffmpeg_name = "ffmpeg";
+#endif
+        gchar *candidate = g_build_filename (VCPKG_FFMPEG_TOOLS_DIR, ffmpeg_name, NULL);
         if (g_file_test (candidate, G_FILE_TEST_IS_EXECUTABLE))
             vcpkg_bin = candidate;
         else

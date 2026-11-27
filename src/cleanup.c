@@ -15,6 +15,8 @@
 #include <time.h>
 
 #ifdef _WIN32
+#include <direct.h>
+#include <io.h>
 #include <process.h>
 #define unlink _unlink
 #define rmdir _rmdir
@@ -60,12 +62,16 @@ remove_dir_recursive (const char *dir)
 static void
 set_signal_handler (int sig, void (*handler) (int))
 {
+#ifdef _WIN32
+    signal (sig, handler);
+#else
     struct sigaction sa;
     memset (&sa, 0, sizeof (sa));
     sa.sa_handler = handler;
     sigemptyset (&sa.sa_mask);
     sa.sa_flags = 0;
     sigaction (sig, &sa, NULL);
+#endif
 }
 
 /*

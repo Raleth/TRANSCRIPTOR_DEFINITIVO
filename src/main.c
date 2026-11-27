@@ -392,6 +392,7 @@ auto_transcribe (GPtrArray *paths, TranscribeBackend requested_backend)
 int
 main (int argc, char **argv)
 {
+#ifdef __linux__
     /*
      * El GTK instalado por vcpkg se compila solo con backend X11
      * (gtk4.pc: targets=x11; sin símbolos wayland). Las sesiones Wayland
@@ -403,6 +404,7 @@ main (int argc, char **argv)
      * esta línea debería eliminarse o hacerse condicional.
      */
     g_setenv ("GDK_BACKEND", "x11", TRUE);
+#endif
 
     formats_init (); /* registro de formatos de salida */
     config_init ();  /* preferencias del usuario */

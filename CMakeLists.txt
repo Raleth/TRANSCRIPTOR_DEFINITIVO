@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
 
+get_property(ana_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(ana_multi_config)
+    message(FATAL_ERROR
+        "Usa un generador de configuración única, como Ninja, y selecciona Debug o Release con CMAKE_BUILD_TYPE.")
+endif()
+
 project(transcriptor
     VERSION 0.1.0
     DESCRIPTION "Ana-Trans: transcriptor de audio/video con GTK 4, whisper.cpp y llama.cpp"
@@ -8,12 +14,13 @@ project(transcriptor
 
 include(GNUInstallDirs)
 
-# ---------------------------------------------------------------------------
-# Estándares de lenguaje
-# ---------------------------------------------------------------------------
-# El proyecto utiliza C17 para los fuentes C y C++17 para los fuentes C++.
-# Estos valores llegan a compile_commands.json, de modo que clangd recibe
-# exactamente el mismo estándar que el compilador real.
+# GNU ld puede escribir rutas con espacios sin escaparlas en sus depfiles.
+# CMake sigue las bibliotecas enlazadas en el grafo generado.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT DEFINED CMAKE_LINK_DEPENDS_USE_LINKER
+   AND "${CMAKE_SOURCE_DIR};${CMAKE_BINARY_DIR};${VCPKG_INSTALLED_DIR}" MATCHES " ")
+    set(CMAKE_LINK_DEPENDS_USE_LINKER FALSE)
+endif()
+
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -21,44 +28,51 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# ---------------------------------------------------------------------------
-# vcpkg
-# ---------------------------------------------------------------------------
-# El toolchain de vcpkg (definido en CMakePresets.json) define
-# VCPKG_INSTALLED_DIR y VCPKG_TARGET_TRIPLET antes de llegar a este archivo.
-#
-# vcpkg NO configura PKG_CONFIG_PATH automáticamente para los consumidores
-# (solo lo hace internamente al compilar ports), por lo que se indica aquí
-# para que GTK se resuelva desde vcpkg y no desde un GTK del sistema.
-if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
-    set(_VCPKG_PKG_CONFIG_DIR "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig")
-    if(WIN32)
-        set(_PKG_CONFIG_SEP ";")
-    else()
-        set(_PKG_CONFIG_SEP ":")
+# Los .pc de vcpkg separan las bibliotecas de Debug y Release. En Linux se
+# conservan las rutas normales de pkg-config para las dependencias X11 del sistema.
+if(VCPKG_INSTALLED_DIR AND VCPKG_TARGET_TRIPLET)
+    set(ana_vcpkg_target "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+    set(ana_vcpkg_host "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}")
+    if(NOT VCPKG_HOST_TRIPLET)
+        set(ana_vcpkg_host "${ana_vcpkg_target}")
     endif()
-    set(ENV{PKG_CONFIG_PATH} "${_VCPKG_PKG_CONFIG_DIR}${_PKG_CONFIG_SEP}$ENV{PKG_CONFIG_PATH}")
+    set(ana_vcpkg_lib "${ana_vcpkg_target}/lib")
+    string(TOUPPER "${CMAKE_BUILD_TYPE}" ana_build_type)
+    if(ana_build_type STREQUAL "DEBUG")
+        set(ana_vcpkg_lib "${ana_vcpkg_target}/debug/lib")
+    endif()
+    if(NOT EXISTS "${ana_vcpkg_lib}/pkgconfig/gtk4.pc")
+        message(FATAL_ERROR "Falta gtk4.pc de vcpkg en ${ana_vcpkg_lib}/pkgconfig. Revisa el triplet y el registro de instalación.")
+    endif()
+    set(ana_saved_pc_path "$ENV{PKG_CONFIG_PATH}")
+    set(ENV{PKG_CONFIG_PATH} "${ana_vcpkg_lib}/pkgconfig")
 endif()
 
-# ---------------------------------------------------------------------------
-# Dependencias
-# ---------------------------------------------------------------------------
-# GTK 4: el port de vcpkg no exporta un config de CMake, así que se detecta
-# vía pkg-config. IMPORTED_TARGET expone el target PkgConfig::GTK4 con todos
-# los -I/-D necesarios (incluye gtk-4.0, glib, pango, cairo, etc.).
+if(ana_vcpkg_host AND NOT PKG_CONFIG_EXECUTABLE)
+    find_program(PKG_CONFIG_EXECUTABLE NAMES pkgconf
+        PATHS "${ana_vcpkg_host}/tools/pkgconf" NO_DEFAULT_PATH)
+endif()
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
+pkg_check_modules(ANA_GTK REQUIRED IMPORTED_TARGET
+    NO_CMAKE_PATH NO_CMAKE_ENVIRONMENT_PATH
+    gtk4>=4.10 glib-2.0 gio-2.0 cairo-pdf pangocairo)
+if(ana_vcpkg_target)
+    set(ENV{PKG_CONFIG_PATH} "${ana_saved_pc_path}")
+endif()
 
-# whisper.cpp (port vcpkg "whisper-cpp"): exporta el target IMPORTED
-# "whisper", que propaga sus include dirs y enlaza ggml::ggml y ggml::ggml-base.
 find_package(whisper CONFIG REQUIRED)
-
-# llama.cpp (port vcpkg "llama-cpp"): exporta el target IMPORTED "llama",
-# que propaga sus include dirs y enlaza ggml::ggml y ggml::ggml-base.
 find_package(llama CONFIG REQUIRED)
-
-# libzip: generación de documentos DOCX.
 find_package(libzip CONFIG REQUIRED)
+find_package(Intl REQUIRED)
+
+# Herramienta del host: el port gettext[tools] la instala en modo manifiesto.
+if(ana_vcpkg_host)
+    set(ana_gettext_dir "${ana_vcpkg_host}/tools/gettext/bin")
+endif()
+find_program(ANA_MSGFMT NAMES msgfmt HINTS ${ana_gettext_dir})
+if(NOT ANA_MSGFMT)
+    message(FATAL_ERROR "No se encontró msgfmt. Instala GNU gettext o usa el preset con vcpkg.")
+endif()
 
 # ---------------------------------------------------------------------------
 # Target principal
@@ -102,75 +116,73 @@ if(GGML_VULKAN)
     target_compile_definitions(transcriptor PRIVATE GGML_USE_VULKAN)
 endif()
 
-# Ruta del binario ffmpeg compilado por vcpkg, para localizarlo en runtime
-# (ver config_get_ffmpeg_bin en src/config.c).
-if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+if(ana_vcpkg_target)
     target_compile_definitions(transcriptor PRIVATE
-        VCPKG_FFMPEG_TOOLS_DIR="${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/ffmpeg")
+        VCPKG_FFMPEG_TOOLS_DIR="${ana_vcpkg_target}/tools/ffmpeg")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # La instalación local comparte las bibliotecas del árbol de vcpkg.
+        set_property(TARGET transcriptor PROPERTY INSTALL_RPATH "${ana_vcpkg_lib}")
+    endif()
+endif()
+if(MSVC)
+    target_compile_options(transcriptor PRIVATE /utf-8)
 endif()
 
-# Ruta del script de descarga de modelos (scripts/download-ggml-model.sh).
+# La build y la instalación incluyen sus propios recursos.
+set(ana_data_dir "${CMAKE_CURRENT_BINARY_DIR}/share/transcriptor")
+set(ana_install_data_dir "${CMAKE_INSTALL_DATADIR}/transcriptor")
+file(RELATIVE_PATH ana_install_data_from_bin
+    "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_DATADIR}/transcriptor")
 target_compile_definitions(transcriptor PRIVATE
-    MODELS_SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts")
+    ANATRANS_INSTALL_DATA_FROM_BIN="${ana_install_data_from_bin}")
 
-# Internacionalización: directorio donde viven los catálogos .mo
-# (compilados por scripts/build-mo.sh a partir de po/*.po, junto con sus
-# metadatos de nombre y dirección).
-target_compile_definitions(transcriptor PRIVATE
-    I18N_LOCALEDIR="${CMAKE_SOURCE_DIR}/locale"
-    I18N_INSTALL_LOCALEDIR="${CMAKE_INSTALL_FULL_DATADIR}/transcriptor/locale")
+configure_file(scripts/download-ggml-model.sh
+    "${ana_data_dir}/download-ggml-model.sh" COPYONLY)
 
-# Compila los catálogos de traducción (po/*.po -> locale/<lang>/LC_MESSAGES).
-# No falla si msgfmt no está instalado: se usan los msgid (español).
-add_custom_target(i18n_mo ALL
-    COMMAND sh ${CMAKE_SOURCE_DIR}/scripts/build-mo.sh
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    COMMENT "Compilando catálogos de traducción (msgfmt)"
-)
+set(ANA_LOCALE_DIR "${ana_data_dir}/locale")
+file(GLOB ana_catalogs CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/po/*.po")
+set(ana_catalog_outputs)
+foreach(po IN LISTS ana_catalogs)
+    get_filename_component(lang "${po}" NAME_WE)
+    set(mo "${ANA_LOCALE_DIR}/${lang}/LC_MESSAGES/transcriptor.mo")
+    set(metadata "${ANA_LOCALE_DIR}/${lang}/transcriptor.lang")
+    add_custom_command(
+        OUTPUT "${mo}" "${metadata}"
+        COMMAND "${CMAKE_COMMAND}" "-DPO_FILE=${po}" "-DLOCALE_DIR=${ANA_LOCALE_DIR}"
+            "-DMSGFMT=${ANA_MSGFMT}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildCatalog.cmake"
+        DEPENDS "${po}" "${ANA_MSGFMT}" cmake/BuildCatalog.cmake
+        COMMENT "Compilando catálogo ${lang}"
+        VERBATIM)
+    list(APPEND ana_catalog_outputs "${mo}" "${metadata}")
+    install(FILES "${mo}" DESTINATION "${ana_install_data_dir}/locale/${lang}/LC_MESSAGES")
+    install(FILES "${metadata}" DESTINATION "${ana_install_data_dir}/locale/${lang}")
+endforeach()
+# Al eliminar un PO, retira únicamente su catálogo y sus metadatos generados.
+file(GLOB ana_built_catalogs
+    "${ANA_LOCALE_DIR}/*/LC_MESSAGES/transcriptor.mo"
+    "${ANA_LOCALE_DIR}/*/transcriptor.lang")
+list(REMOVE_ITEM ana_built_catalogs ${ana_catalog_outputs})
+if(ana_built_catalogs)
+    file(REMOVE ${ana_built_catalogs})
+endif()
+add_custom_target(i18n_mo DEPENDS ${ana_catalog_outputs})
 add_dependencies(transcriptor i18n_mo)
 
-# El estándar queda asociado al target para que compile_commands.json
-# refleje exactamente lo que se compila.
-target_compile_features(transcriptor PRIVATE c_std_17)
+target_link_libraries(transcriptor PRIVATE
+    PkgConfig::ANA_GTK whisper llama libzip::zip Intl::Intl)
+# Los paquetes de vcpkg exportan bibliotecas C++ incluso si la app se escribe en C.
+set_property(TARGET transcriptor PROPERTY LINKER_LANGUAGE CXX)
 
-# ---------------------------------------------------------------------------
-# Tests — descubrimiento automático (ver qa/tests/CMakeLists.txt)
-# ---------------------------------------------------------------------------
-# Cada test vive en qa/tests/<categoria>/<nombre>/test.cmake y se descubre
-# automáticamente. No añadir add_executable/add_test manual aquí.
-enable_testing()
-add_subdirectory(qa/tests)
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(qa/tests)
+endif()
 
-target_link_libraries(transcriptor
-    PRIVATE
-        PkgConfig::GTK4   # GTK 4
-        whisper           # whisper.cpp
-        llama             # llama.cpp
-        libzip::zip       # DOCX
-)
+install(TARGETS transcriptor RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(PROGRAMS scripts/download-ggml-model.sh DESTINATION "${ana_install_data_dir}")
 
-# BUG-2026-09-08T165527: el loader de Vulkan de vcpkg carece de WSI Wayland;
-# anteponer el directorio del sistema al RUNPATH para que libvulkan.so.1
-# resuelva a /usr/lib y GTK4 no falle con "undefined symbol:
-# vkCreateWaylandSurfaceKHR". El orden de -rpath define el orden del RUNPATH.
-target_link_options(transcriptor PRIVATE "-Wl,-rpath,/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}")
-
-# Instala el binario y todos los catálogos/metadatos generados. Los recursos
-# siguen siendo descubiertos dinámicamente, por lo que no hay una lista de
-# idiomas que mantener en CMake.
-install(TARGETS transcriptor
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/locale/"
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/transcriptor/locale")
-
-# [PROYECTO] Menú contextual (e02): acción "Transcribir automáticamente".
-# Instalación estándar freedesktop; update-desktop-database la hará visible
-# para el explorador de archivos al cerrar la sesión o manualmente.
-install(FILES "${CMAKE_SOURCE_DIR}/data/anatrans.desktop"
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
-    RENAME "anatrans.desktop")
-
-# [PROYECTO] Iconos de estado del tray (e03): SNI los busca por nombre de
-# tema (anatrans-idle/working/done/error) en hicolor.
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/data/icons/hicolor"
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # [PROYECTO] Menú contextual de freedesktop.
+    install(FILES data/anatrans.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(DIRECTORY data/icons/hicolor DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")
+endif()

@@ -16,41 +16,24 @@ Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg
 - Backend selection: standard CPU, CPU + OpenBLAS, NVIDIA CUDA, Vulkan, or automatic.
 - Backends that are not compiled, lack a driver, or are incompatible with the hardware are disabled automatically.
 
-## Requirements
-
-- CMake ≥ 3.25, Ninja and a C17/C++17 compiler.
-- **vcpkg** cloned into `./vcpkg` (GTK 4, ffmpeg, whisper.cpp, llama.cpp and libzip are built from it).
-- Linux: GCC/Clang + `pkg-config`.
-- Windows: Visual Studio Build Tools (MSVC) — *untested*.
-
 ## Build
 
-One command configures, builds and tests. The build always lives inside
-`build/` (`build/linux` or `build/windows`):
+Linux x64 is the reference platform. The Windows x64 presets are experimental.
+The [build guide](docs/COMPILACION.md) covers system packages, Windows commands,
+local installation, and troubleshooting in Spanish.
+
+After installing the prerequisites, run these commands from your project checkout.
 
 ```sh
 git clone https://github.com/microsoft/vcpkg.git vcpkg
-./build.sh linux        # configures, builds and runs the tests
+git -C vcpkg checkout --detach ea1a7396b05637a53bf23c078647ecc0edee4b80
+./build.sh linux
 ./build/linux/transcriptor
 ```
 
-For the Windows version (from Windows):
-
-```bat
-build.sh windows
-build\windows\transcriptor.exe
-```
-
-By default every run **deletes the previous build** (`build/<target>`) before
-configuring, so no stale artifacts are mixed in; dependencies already compiled
-under `vcpkg_installed/` are kept. Options: `--no-clean` (incremental build),
-`--no-test` (skip ctest) and `./build.sh clean <target>` (delete only). Tests
-in `qa/tests/` are always compiled and executed at the end.
-
-> The first run compiles all dependencies (GTK4, ffmpeg, whisper.cpp, libzip)
-> from vcpkg — it can take a long time.
-
-> ⚠️ **Windows is not fully tested.** Model auto-download, data paths and the GUI still need to be reviewed. Expect issues.
+The first configure bootstraps vcpkg and installs the manifest dependencies.
+Use `./build.sh linux --debug` for Debug, `./build.sh linux --clean` to
+recreate Release, and `./build.sh help` to list the options.
 
 ## Usage
 

@@ -1,3 +1,8 @@
+# Las fixtures requieren POSIX o servicios de escritorio Linux.
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    return()
+endif()
+
 # qa/tests/integration/controller-cancel/test.cmake
 ana_add_test(
     NAME controller_cancel_test
@@ -19,5 +24,5 @@ ana_add_test(
         "${PROJECT_SOURCE_DIR}/src/fmt_docx.c"
         "${PROJECT_SOURCE_DIR}/src/fmt_pdf.c"
         "${PROJECT_SOURCE_DIR}/src/backend.c"
-    LIBRARIES PkgConfig::GTK4 whisper libzip::zip
+    LIBRARIES PkgConfig::ANA_GTK whisper libzip::zip
 )

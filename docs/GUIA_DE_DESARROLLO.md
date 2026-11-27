@@ -3,22 +3,11 @@
 Objetivo de este documento: que una persona sin contexto pueda **compilar,
 entender y modificar** Ana-Trans con seguridad.
 
-## Compilar (Linux)
+## Compilar
 
-```sh
-# 1) vcpkg (una sola vez; no se sube al repositorio)
-git clone https://github.com/microsoft/vcpkg.git vcpkg
-
-# 2) configurar, compilar y probar en un solo paso
-#    (la 1ª vez tarda: compila GTK, ffmpeg, whisper...)
-./build.sh linux
-
-# 3) ejecutar
-./build/linux/transcriptor                          # GUI
-./build/linux/transcriptor /ruta/a/carpeta          # CLI: lote
-```
-
-Más detalles (requisitos, Windows) en el `README.md`.
+Sigue la [guía de compilación](COMPILACION.md) para preparar las herramientas y
+el clon de vcpkg. Ejecuta `./build.sh linux` para compilar y probar o
+`./build.sh linux --debug` para obtener símbolos de depuración.
 
 ## Estructura de `src/`
 
@@ -83,12 +72,11 @@ idioma base (los `msgid` son las cadenas en español) y el cambio de idioma es
    `msgstr`.
 2. Completa la cabecera del catálogo: `Language: <codigo>`,
    `X-Display-Name: <nombre propio>` y `X-Text-Direction: ltr` o `rtl`.
-3. Recompila: `./build.sh linux` (o `scripts/build-mo.sh`). Además del
-   catálogo `locale/<codigo>/LC_MESSAGES/transcriptor.mo`, se genera el archivo
-   de metadatos `locale/<codigo>/transcriptor.lang`.
-4. Verifica: `scripts/check-i18n.sh` (metadatos, catálogos, completitud y
-   placeholders) y `ctest --test-dir build/linux` (anchos, registro de idiomas,
-   dirección RTL y cambio en caliente).
+3. Ejecuta `./build.sh linux`. Los catálogos y sus metadatos se generan en
+   `build/linux/share/transcriptor/locale/`.
+4. Ejecuta `./test.sh --check validation-i18n` para validar metadatos, claves y
+   placeholders. `ctest --preset linux` comprueba los idiomas, su dirección y
+   el cambio de idioma en caliente.
 
 No es necesario modificar `src/`, `CMakeLists.txt` ni las pruebas. El selector
 descubre automáticamente cualquier catálogo instalado y obtiene su nombre y
@@ -146,7 +134,6 @@ Reglas al añadir/mover textos de la GUI:
 
 ## Windows (estado pendiente)
 
-Existe el objetivo `./build.sh windows` (preset `windows`), pero **no está
-verificado**. Faltan por revisar, como mínimo: el script de descarga de
-modelos (es un `.sh`), las rutas de datos (`g_get_user_data_dir()`), el
-backend de GTK y la compilación de `cleanup.c` (`#ifdef _WIN32`).
+Los presets `windows` y `windows-debug` están preparados para MSVC x64.
+La [guía de compilación](COMPILACION.md#windows-x64-experimental) describe las
+herramientas y el flujo de prueba pendiente.

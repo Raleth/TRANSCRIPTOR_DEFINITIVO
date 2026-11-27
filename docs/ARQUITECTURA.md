@@ -105,7 +105,7 @@ prioridad es CUDA → Vulkan → OpenBLAS → CPU.
 Los catálogos de interfaz viven en `po/` y usan español como idioma base.
 Además de las traducciones, cada cabecera `.po` declara `Language`,
 `X-Display-Name` y `X-Text-Direction`. Durante la compilación,
-`scripts/build-mo.sh` genera el `.mo` y un archivo `transcriptor.lang` con esos
+`cmake/BuildCatalog.cmake` genera el `.mo` y un archivo `transcriptor.lang` con esos
 metadatos. La GUI descubre ambos recursos dinámicamente; añadir un catálogo no
 requiere registrarlo en el código, CMake ni las pruebas.
 

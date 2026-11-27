@@ -7,6 +7,7 @@
  * ========================================================================== */
 
 #include "i18n.h"
+#include "resource_path.h"
 
 /* dependencias (libintl / libc, GLib) */
 #include <libintl.h>
@@ -30,11 +31,12 @@ locale_dir (void)
     if (override != NULL && *override != '\0')
         return override;
 
-#ifdef I18N_INSTALL_LOCALEDIR
-    /* En desarrollo se priorizan los catálogos del árbol fuente; tras
-     * instalar la aplicación se usa el directorio de datos del sistema. */
-    if (!g_file_test (I18N_LOCALEDIR, G_FILE_TEST_IS_DIR))
-        return I18N_INSTALL_LOCALEDIR;
+#ifdef ANATRANS_INSTALL_DATA_FROM_BIN
+    static gchar *packaged_locale = NULL;
+    if (packaged_locale == NULL)
+        packaged_locale = resource_path ("locale");
+    if (packaged_locale != NULL)
+        return packaged_locale;
 #endif
     return I18N_LOCALEDIR;
 }
@@ -312,24 +314,11 @@ i18n_set_language (const char *lang)
                 return FALSE;
             }
         }
-        /* Cuando el locale previo no es de tipo C no hace falta reinvocar
-         * setlocale(): LANGUAGE basta y la invalidación real ocurre más abajo,
-         * incrementando _nl_msg_cat_cntr a mano. */
-
         g_free (g_lang);
         g_lang = g_strdup (wanted);
     }
 
-    /* gettext() cachea las traducciones ya resueltas y solo las recalcula
-     * cuando detecta que cambió su contador interno _nl_msg_cat_cntr. Ese
-     * contador NO se incrementa solo por tocar la variable de entorno
-     * LANGUAGE ni por llamar textdomain(); hay que incrementarlo a mano.
-     * Esta es la técnica documentada por el manual de GNU gettext para
-     * cambiar de idioma en caliente sin reiniciar el proceso. */
-    {
-        extern int _nl_msg_cat_cntr;
-        ++_nl_msg_cat_cntr;
-    }
+    /* GNU gettext vuelve a consultar LANGUAGE al establecer el dominio. */
     textdomain (I18N_PACKAGE);
 
     /* Notificar a la GUI para que re-pinte los textos. */

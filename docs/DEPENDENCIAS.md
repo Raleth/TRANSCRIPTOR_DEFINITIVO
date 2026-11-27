@@ -10,7 +10,7 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 
 | Dependencia | ¿Qué es? | ¿Para qué se usa aquí? | Archivos | Fuente |
 |---|---|---|---|---|
-| **GLib** | Biblioteca base de C de GNOME: tipos, `GError`, contenedores, main loop, procesos (`g_spawn`), rutas | Prácticamente todo el proyecto | Todos los `src/*` | vcpkg (viene con GTK) |
+| **GLib** | Biblioteca base de C de GNOME: tipos, `GError`, contenedores, main loop, procesos (`g_spawn`), rutas | Prácticamente todo el proyecto | Todos los `src/*` | vcpkg (port `glib`) |
 | **GTK 4** | Toolkit de interfaz gráfica | Ventanas, widgets, diálogos de la GUI | `gui.c`, `gui.h`, `main.c` | vcpkg (port `gtk`) |
 | **whisper.cpp** | Implementación en C/C++ del modelo Whisper (OpenAI) | Transcripción de audio a texto | `transcribe.c`, `transcribe.h` | vcpkg (port `whisper-cpp`) |
 | **ggml CPU** | Backend CPU de ggml | Transcripción por CPU normal | `backend.c`, `transcribe.c` | transitiva de `whisper-cpp` |
@@ -20,7 +20,7 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 | **yt-dlp** (standalone) | Descarga de videos desde URLs públicas | `download.c`, `download.h` | binario externo gestionado en runtime (Linux x86_64) |
 | **llama.cpp** | Infraestructura de modelos LLM en C/C++ | **No se usa en el código fuente** | — | vcpkg (port `llama-cpp`) |
 | **libzip** | Biblioteca para crear/leer archivos ZIP | Generar documentos DOCX | `fmt_docx.c` | vcpkg (port `libzip`) |
-| **cairo + Pango** | Dibujo 2D y renderizado de texto UTF-8 | Generar PDF | `fmt_pdf.c` | llegan con GTK |
+| **cairo + Pango** | Dibujo 2D y renderizado de texto UTF-8 | Generar PDF | `fmt_pdf.c` | vcpkg (ports `cairo` y `pango`) |
 | **ffmpeg** | Suite de conversión de audio/video (binario) | Convertir la entrada a WAV PCM16 mono 16 kHz | `audio.c` | vcpkg (features `ffmpeg`/`ffprobe`) o del sistema |
 | **vcpkg** | Gestor de dependencias C/C++ de Microsoft | Compila e instala las librerías del proyecto | `vcpkg.json`, `CMakeLists.txt`, `CMakePresets.json` | clon externo en `./vcpkg` |
 | **sh + curl/wget** | Shell y descargadores de red | Ejecutar `scripts/download-ggml-model.sh` | `models.c` | sistema operativo |
@@ -60,8 +60,8 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 ### cairo / Pango — [DEPENDENCIA]
 - **Qué usamos**: `cairo_pdf_surface_create`, `pango_cairo_create_layout` para
   dibujar el PDF.
-- **Dónde**: `fmt_pdf.c`. No se declaran aparte en `vcpkg.json`: llegan como
-  parte de GTK.
+- **Dónde**: `fmt_pdf.c`. Ambos se declaran en `vcpkg.json` y se enlazan
+  mediante pkg-config.
 
 ### ffmpeg — [DEPENDENCIA]
 - Se ejecuta como **proceso externo** (no se enlaza): `audio.c` lanza
@@ -95,8 +95,14 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 
 ### vcpkg — [HERRAMIENTA DE BUILD]
 - `vcpkg.json` declara las dependencias; `CMakePresets.json` apunta al
-  toolchain; las librerías se instalan en `vcpkg_installed/` (ignorado por git).
-- `./vcpkg` no se sube al repositorio: quien clone debe clonar vcpkg aparte.
+  toolchain antes de detectar el compilador. Las librerías se instalan en
+  `vcpkg_installed/`. El registro integrado usa la revisión que fija
+  `vcpkg-configuration.json`.
+- El host usa `pkgconf` y `gettext[tools]` de vcpkg para localizar los módulos
+  GTK y generar los catálogos. La aplicación enlaza con `Intl::Intl` (libc en
+  Linux o el port `gettext-libintl` en Windows).
+- La [guía de compilación](COMPILACION.md) indica cómo preparar el clon y qué
+  paquetes del sistema requiere GTK/X11 en Linux.
 
 ### Script de descarga de modelos — [PROYECTO, con partes de terceros]
 - `scripts/download-ggml-model.sh` está basado en el script oficial del

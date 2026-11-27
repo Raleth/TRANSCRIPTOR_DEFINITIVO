@@ -2,11 +2,11 @@
 
 ## Build and Verify
 
-- This is a single C17/C++17 CMake project; Linux is the reference platform. Clone vcpkg into `./vcpkg` before configuring: `git clone https://github.com/microsoft/vcpkg.git vcpkg`.
-- Use `./build.sh linux` (or `./build.sh windows` from Windows) for a single-command build: it deletes the previous `build/<target>` by default, configures, compiles, and runs the CTest suite. `--no-clean` keeps the previous build, `--no-test` skips ctest, `./build.sh clean <target>` only deletes. Under the hood it drives the checked-in presets (`cmake --preset linux`, `cmake --build --preset linux`). The first configure builds the manifest dependencies and may be slow.
+- This is a single C17/C++17 CMake project with Linux x64 as the reference platform. Prepare a vcpkg clone at the revision in [the build guide](docs/COMPILACION.md). Use `./vcpkg` or set `VCPKG_ROOT` to the absolute path of an external clone.
+- Run `./build.sh linux` to configure, build incrementally, and run CTest. Use `--debug` for a separate Debug build, `--clean` to recreate the build, `--no-test` to build the app only, and `./build.sh clean linux` to remove the generated build directory. Windows native CMake presets are experimental. vcpkg bootstrap and manifest installation happen during configure.
 - The Linux binary is `build/linux/transcriptor`. Run the GUI with no arguments; pass files or a folder for headless batch CLI mode, and `--url <URL>` to download a public video with the managed yt-dlp standalone before transcribing. `--list-backends` reports actual backend availability.
 - Verificación unificada: `./test.sh` (wrapper de `qa/run.sh`) descubre automáticamente checks en `qa/checks/*.check.sh` y tests en `qa/tests/*/test.cmake` sin listas fijas. Usa `./test.sh --list` para inspeccionar, `--group validation|build|integration`, `--check <id>` o `--test <name>` para ejecuciones parciales. El runner respeta `qa:depends` y bloquea dependientes si falla una dependencia.
-- `ctest --test-dir build/linux` sigue funcionando tras `cmake --preset linux && cmake --build --preset linux`, pero el flujo recomendado es `./test.sh`. Los tests reales viven ahora en `qa/tests/` (ver `qa/README.md`); `scripts/check-i18n.sh` sigue requiriendo `msgfmt` y `scripts/build-mo.sh` regenera `locale/` en cada build.
+- `ctest --preset linux` works after `cmake --preset linux && cmake --build --preset linux`. CMake generates catalogs under the build directory. The standalone i18n validation uses GNU gettext and writes its own catalogs to `locale/`.
 - There is no repository-configured lint, formatter, CI workflow, or separate typecheck; use the CMake build, CTest, and i18n check for focused verification.
 
 ## Structure and Runtime
@@ -15,7 +15,7 @@
 - `src/download.c` is the single boundary with the yt-dlp standalone executable: it manages the Linux x86_64 binary (SHA-256 verified install at `$XDG_DATA_HOME/anatrans/tools/yt-dlp`), and turns public HTTP/HTTPS URLs into local paths. URLs are passed via argv, never through a shell. CLI (`--url`) and `controller.c` both go through it.
 - `gui.c` must not perform the heavy pipeline directly. `controller.c` runs work in a `GThread` and publishes events with `g_idle_add`; only the GUI/main-loop callback should update widgets.
 - `cleanup.c` owns temporary WAV cleanup. Signal handlers may use only async-signal-safe operations (`unlink`, `rmdir`, `_exit`); do not call GLib, allocate, or log from them.
-- GTK from vcpkg is built with X11 only, so `main.c` deliberately forces `GDK_BACKEND=x11`; do not remove or bypass this without rebuilding GTK with Wayland support.
+- The Linux GTK port builds for X11. Keep the Linux `GDK_BACKEND=x11` setting in `main.c` until GTK is rebuilt with Wayland support.
 - `config.c` resolves environment variables before `$XDG_CONFIG_HOME/anatrans/config.ini`, then defaults. Easy mode is the default and stores downloaded models under the GLib user-data directory (`anatrans/models`).
 
 ## Change Conventions

@@ -5,8 +5,8 @@ ana_add_test(
     SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/test.c"
         "${PROJECT_SOURCE_DIR}/src/i18n.c"
-    LIBRARIES PkgConfig::GTK4
+    LIBRARIES PkgConfig::ANA_GTK Intl::Intl
     DEFINITIONS
-        I18N_LOCALEDIR="${PROJECT_SOURCE_DIR}/locale"
+        I18N_LOCALEDIR="${ANA_LOCALE_DIR}"
         PO_DIR="${PROJECT_SOURCE_DIR}/po"
 )

@@ -3,17 +3,40 @@
     "llama-cpp",
     {
       "name": "whisper-cpp",
-      "features": ["vulkan"]
+      "features": [
+        "vulkan"
+      ]
     },
     {
       "name": "ggml",
-      "features": ["blas"]
+      "features": [
+        "blas"
+      ]
     },
     "gtk",
     "libzip",
     {
       "name": "ffmpeg",
-      "features": ["ffmpeg", "ffprobe"]
+      "features": [
+        "ffmpeg",
+        "ffprobe"
+      ]
+    },
+    "cairo",
+    "gettext-libintl",
+    "glib",
+    "pango",
+    {
+      "name": "gettext",
+      "host": true,
+      "default-features": false,
+      "features": [
+        "tools"
+      ]
+    },
+    {
+      "name": "pkgconf",
+      "host": true
     }
   ]
 }

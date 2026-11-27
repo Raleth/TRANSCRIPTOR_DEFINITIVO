@@ -13,8 +13,6 @@
 #include <glib/gstdio.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #define YTDLP_ASSET "yt-dlp_linux"
 /* URLs por defecto del canal estable; pueden sobreescribirse con
@@ -239,7 +237,7 @@ download_ensure_ytdlp (GError **error)
         return NULL;
     }
 
-    if (chmod (tmp, 0755) != 0 || g_rename (tmp, tool) != 0) {
+    if (g_chmod (tmp, 0755) != 0 || g_rename (tmp, tool) != 0) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
                      "No se pudo instalar yt-dlp: %s", g_strerror (errno));
         g_remove (tmp);

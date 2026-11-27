@@ -16,41 +16,24 @@ Transcribe audio y video a texto usando **GTK 4**, **whisper.cpp** y **ffmpeg**.
 - Selección de backend: CPU normal, CPU + OpenBLAS, NVIDIA CUDA, Vulkan o automático.
 - Los backends no compilados, sin driver o incompatibles con el hardware se desactivan automáticamente.
 
-## Requisitos
-
-- CMake ≥ 3.25, Ninja y un compilador C17/C++17.
-- **vcpkg** clonado en `./vcpkg` (GTK 4, ffmpeg, whisper.cpp, llama.cpp y libzip se compilan desde ahí).
-- Linux: GCC/Clang + `pkg-config`.
-- Windows: Visual Studio Build Tools (MSVC) — *sin probar*.
-
 ## Compilación
 
-Un solo comando compila y prueba. La build se crea siempre dentro de `build/`
-(`build/linux` o `build/windows`):
+Linux x64 es la plataforma de referencia. Los presets de Windows x64 son experimentales.
+La [guía de compilación](docs/COMPILACION.md) explica los paquetes del sistema, los
+comandos para Windows, la instalación local y la solución de errores.
+
+Ejecuta estos comandos desde la raíz del proyecto después de instalar los requisitos.
 
 ```sh
 git clone https://github.com/microsoft/vcpkg.git vcpkg
-./build.sh linux        # configura, compila y ejecuta los tests
+git -C vcpkg checkout --detach ea1a7396b05637a53bf23c078647ecc0edee4b80
+./build.sh linux
 ./build/linux/transcriptor
 ```
 
-Para la versión Windows (desde Windows):
-
-```bat
-build.sh windows
-build\windows\transcriptor.exe
-```
-
-Por defecto cada ejecución **borra la build anterior** (`build/<target>`) antes
-de configurar, para que no queden artefactos mezclados; las dependencias ya
-compiladas en `vcpkg_installed/` se conservan. Opciones: `--no-clean` (build
-incremental), `--no-test` (omitir ctest) y `./build.sh clean <target>` (solo
-borrar). Los tests de `qa/tests/` se compilan siempre y se ejecutan al final.
-
-> La primera ejecución compila todas las dependencias (GTK4, ffmpeg,
-> whisper.cpp, libzip) desde vcpkg — puede tardar bastante.
-
-> ⚠️ **Windows no está probado a fondo.** La auto-descarga de modelos, las rutas de datos y la GUI están pendientes de revisar. Espera fallos.
+La primera configuración inicializa vcpkg e instala las dependencias del manifiesto.
+Usa `./build.sh linux --debug` para Debug, `./build.sh linux --clean` para
+recrear Release y `./build.sh help` para ver las demás opciones.
 
 ## Uso
 
