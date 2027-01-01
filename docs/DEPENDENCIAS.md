@@ -66,8 +66,9 @@ nosotros; lo marcado **`[DEPENDENCIA]`** es código o binario de terceros.
 ### ffmpeg — [DEPENDENCIA]
 - Se ejecuta como **proceso externo** (no se enlaza): `audio.c` lanza
   `ffmpeg -y -loglevel error -i <entrada> -ar 16000 -ac 1 -c:a pcm_s16le <wav>`.
-- La ruta del binario la resuelve `config_get_ffmpeg_bin()` (`config.c`):
-  `$FFMPEG_BIN` → binario compilado por vcpkg → `PATH`.
+- `config_get_ffmpeg_bin()` da prioridad a `FFMPEG_BIN`. En Windows busca
+  después el FFmpeg incluido en la instalación. En ambos sistemas busca
+  a continuación el binario de vcpkg y, por último, el de `PATH`.
 
 ### yt-dlp — [DEPENDENCIA EXTERNA EN RUNTIME]
 - Ejecutable **standalone** oficial (`yt-dlp_linux` en Linux x64 y `yt-dlp.exe` en Windows x64).

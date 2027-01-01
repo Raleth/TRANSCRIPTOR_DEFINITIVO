@@ -67,29 +67,34 @@ transcription-backend=auto
 
 ## CLI
 
-Consultar el diagnóstico del binario:
+Ejecuta los ejemplos desde la raíz del proyecto. Comprueba primero los
+backends disponibles y elige uno con `--backend`. Para Debug sustituye
+`linux` por `linux-debug` o `windows` por `windows-debug` en las rutas.
+
+**Linux (Bash)**
 
 ```sh
 ./build/linux/transcriptor --list-backends
-```
-
-Seleccionar un backend:
-
-```sh
 ./build/linux/transcriptor --backend cpu archivo.mp3
-./build/linux/transcriptor --backend openblas archivo.mp3
-./build/linux/transcriptor --backend cuda archivo.mp3
 ./build/linux/transcriptor --backend vulkan archivo.mp3
-./build/linux/transcriptor --backend auto archivo.mp3
 ```
 
-También puede utilizarse:
+**Windows (CMD)**
 
-```sh
-TRANSCRIBE_BACKEND=vulkan ./build/linux/transcriptor archivo.mp3
+```bat
+build\windows\transcriptor.exe --list-backends
+build\windows\transcriptor.exe --backend cpu archivo.mp3
+build\windows\transcriptor.exe --backend vulkan archivo.mp3
 ```
 
-La prioridad de configuración es:
+En ambos sistemas se admiten `auto`, `cpu`, `openblas`, `vulkan` y `cuda`.
+El manifiesto predeterminado incluye BLAS y Vulkan. CUDA requiere una
+compilación que la habilite. Para seleccionar Vulkan mediante el entorno,
+usa `TRANSCRIBE_BACKEND=vulkan ./build/linux/transcriptor archivo.mp3` en
+Bash o `set "TRANSCRIBE_BACKEND=vulkan"` antes de ejecutar el programa en
+CMD. En CMD, `set "TRANSCRIBE_BACKEND="` elimina esa preferencia de la sesión.
+
+La selección sigue este orden de prioridad.
 
 ```text
 --backend > TRANSCRIBE_BACKEND > config.ini > auto
@@ -101,48 +106,34 @@ se procesó con CPU. En modo `auto`, sí se permite el fallback documentado.
 
 ## Compilación
 
-El manifiesto del proyecto (`vcpkg.json`) activa `ggml[blas]`, que resuelve
-OpenBLAS automáticamente en Linux mediante los ports `blas` y `cblas`.
-También activa `whisper-cpp[vulkan]`, que habilita transitivamente
-`ggml[vulkan]` junto con `shaderc` (host), `vulkan` y `vulkan-headers`.
-CMake instala el manifiesto al configurar.
+Sigue la [guía de compilación](COMPILACION.md) para el perfil y sistema
+elegidos. CMake instala las dependencias de `vcpkg.json` al configurar.
+`ggml[blas]` activa BLAS y `whisper-cpp[vulkan]` habilita `ggml[vulkan]`.
+Puedes revisar las opciones de compilación y los paquetes instalados
+con los siguientes comandos desde una copia local con vcpkg en `vcpkg/`.
 
-```sh
-cd /ruta/a/TRANSCRIPTOR_DEFINITIVO
-./build.sh linux
-```
-
-Para comprobar que OpenBLAS y el backend BLAS de ggml se instalaron:
+**Linux (Bash)**
 
 ```sh
 ./vcpkg/vcpkg list --x-install-root=vcpkg_installed | grep -Ei '^(openblas|blas|cblas|ggml)'
-find vcpkg_installed/x64-linux -iname '*openblas*' -o -iname '*ggml-blas*'
+grep -oE 'GGML_USE_(OPENBLAS|VULKAN)' build/linux/compile_commands.json | sort -u
 ```
 
-Para regenerar el directorio de compilación tras cambiar de toolchain,
-ejecuta `./build.sh linux --clean`. Los paquetes de vcpkg se conservan.
+**Windows (CMD)**
 
-La activación se confirma buscando `GGML_USE_OPENBLAS` en
-`build/linux/compile_commands.json` y ejecutando:
-
-```sh
-./build/linux/transcriptor --list-backends
+```bat
+vcpkg\vcpkg.exe list --x-install-root=vcpkg_installed | findstr /i /b "openblas blas cblas ggml"
+findstr /i "GGML_USE_OPENBLAS GGML_USE_VULKAN" build\windows\compile_commands.json
 ```
 
-La instalación de OpenBLAS no requiere GPU. Vulkan está activado por defecto
-en el manifiesto: compila sin GPU, pero solo estará disponible en runtime si
-existe un loader y driver Vulkan funcionales (AMD, NVIDIA o Intel).
-La activación se confirma buscando `GGML_USE_VULKAN` en
-`build/linux/compile_commands.json` y ejecutando `--list-backends`.
+OpenBLAS funciona en CPU. Vulkan se puede compilar sin GPU y requiere un
+controlador compatible para ejecutarse. La opción `--list-backends` comprueba
+la disponibilidad en el equipo. Para confirmar el procesamiento, transcribe
+un archivo con el backend elegido y revisa el registro.
 
-CUDA sigue siendo una feature opcional; no debe añadirse al manifiesto salvo
-que el equipo disponga del SDK, driver y toolchain necesarios. Si se habilita,
-se añade la feature `cuda` a `whisper-cpp` y se vuelve a ejecutar
-`./build.sh linux` para que CMake vuelva a instalar el manifiesto.
-
-CUDA requiere normalmente un CUDA Toolkit compatible con el compilador y no
-debe imponerse como dependencia obligatoria en equipos que no lo tengan. Una
-distribución puede ofrecer paquetes CPU, Vulkan y CUDA separados.
+CUDA requiere la característica `cuda` de `whisper-cpp`, un CUDA Toolkit
+compatible, una GPU NVIDIA y su controlador. Si modificas el manifiesto,
+vuelve a configurar y compilar el perfil correspondiente.
 
 ## Diagnóstico
 

@@ -1,6 +1,9 @@
 # QA — Sistema unificado de verificación
 
-Punto de entrada único:
+## Linux x64
+
+Desde la raíz del proyecto, usa Bash para ejecutar los controles del
+repositorio y CTest.
 
 ```sh
 ./test.sh                # todo
@@ -9,6 +12,21 @@ Punto de entrada único:
 ./test.sh --check validation-i18n --verbose
 ./test.sh --test backend_test
 ```
+
+## Windows x64
+
+Tras [compilar con MSVC](../docs/COMPILACION.md#windows-x64), ejecuta CTest
+en CMD desde la raíz de una copia local. Elige el perfil compilado.
+
+```bat
+ctest --preset windows
+ctest --preset windows-debug
+```
+
+En el [mini PC](../docs/COMPILACION.md#mini-pc-con-windows) usa
+`ctest --test-dir` con la ruta externa de cada compilación. En la última
+tanda por SSH, `gui_test` quedó omitida en ambos perfiles. Para incluirla,
+[repite la prueba desde el escritorio](../docs/COMPILACION.md#comprobar-la-ventana-de-windows).
 
 ## Estructura
 
@@ -37,7 +55,7 @@ qa/
         └── desktop/ · gui/ · http/ · transcription/  # opcionales
 ```
 
-Las pruebas de descargas usan un ejecutable C de prueba en `qa/tests/fixtures`. `portability_test` comprueba preferencias, rutas Unicode y los cinco formatos sin necesitar red. Para Windows, usa `ctest --preset windows` o `ctest --preset windows-debug`.
+Las pruebas de descargas usan un ejecutable C de prueba en `qa/tests/fixtures`. `portability_test` comprueba preferencias, rutas Unicode y los cinco formatos sin necesitar red.
 
 `platform_test` comprueba argumentos, salida, estado del hijo, bloqueos,
 señales y limpieza. En Windows, `pipe_test` añade escrituras vacías y dos

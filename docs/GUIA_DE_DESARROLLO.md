@@ -5,9 +5,16 @@ entender y modificar** Ana-Trans con seguridad.
 
 ## Compilar
 
-Sigue la [guía de compilación](COMPILACION.md) para preparar las herramientas y
-el clon de vcpkg. Ejecuta `./build.sh linux` para compilar y probar o
-`./build.sh linux --debug` para obtener símbolos de depuración.
+Prepara las herramientas y vcpkg según la [guía de compilación](COMPILACION.md).
+Ejecuta los comandos desde la raíz de tu copia local.
+
+| Plataforma | Release | Debug |
+|---|---|---|
+| Linux x64 (Bash) | `./build.sh linux` | `./build.sh linux --debug` |
+| Windows x64 (CMD con MSVC) | `cmake --preset windows && cmake --build --preset windows --parallel 4 && ctest --preset windows` | `cmake --preset windows-debug && cmake --build --preset windows-debug --parallel 4 && ctest --preset windows-debug` |
+
+La réplica del [mini PC](COMPILACION.md#mini-pc-con-windows) usa directorios
+externos para ambas compilaciones.
 
 ## Estructura de `src/`
 
@@ -92,11 +99,11 @@ idioma base (los `msgid` son las cadenas en español) y el cambio de idioma es
    `msgstr`.
 2. Completa la cabecera del catálogo: `Language: <codigo>`,
    `X-Display-Name: <nombre propio>` y `X-Text-Direction: ltr` o `rtl`.
-3. Ejecuta `./build.sh linux`. Los catálogos y sus metadatos se generan en
-   `build/linux/share/transcriptor/locale/`.
-4. Ejecuta `./test.sh --check validation-i18n` para validar metadatos, claves y
-   placeholders. `ctest --preset linux` comprueba los idiomas, su dirección y
-   el cambio de idioma en caliente.
+3. Compila el perfil elegido. Los catálogos y sus metadatos se generan en
+   `share/transcriptor/locale/` dentro del directorio de compilación.
+4. En Linux, ejecuta `./test.sh --check validation-i18n` para validar metadatos,
+   claves y marcadores de formato. En ambos sistemas, CTest comprueba los
+   idiomas, su dirección y el cambio de idioma en caliente.
 
 No es necesario modificar `src/`, `CMakeLists.txt` ni las pruebas. El selector
 descubre automáticamente cualquier catálogo instalado y obtiene su nombre y
@@ -132,15 +139,29 @@ Reglas al añadir/mover textos de la GUI:
 
 ## Depurar
 
-- La **CLI** es la vía más rápida (sin ventanas):
-  `./build/linux/transcriptor /tmp/prueba.mp3`.
-- `g_print`/`g_printerr` salen por consola; en la GUI el log también se imprime.
-- Para problemas de transcripción prueba con el modelo `small` (rápido) y
-  `TRANSCRIPT_FORMAT=txt`.
-- Para comprobar la disponibilidad real de aceleradores usa
-  `./build/linux/transcriptor --list-backends`. CUDA exige NVIDIA; Vulkan
-  también puede funcionar con AMD o Intel.
-- `gdb ./build/linux/transcriptor` y `valgrind` funcionan con normalidad.
+Para aislar un problema de transcripción, prueba un archivo local en la
+consola y salida de texto. Los ejemplos usan los binarios Debug y el modelo
+configurado. Para usar `small`, elige **Rápido** en la pestaña **Transcripción** del modo sencillo.
+
+**Linux (Bash)**
+
+```sh
+./build/linux-debug/transcriptor --list-backends
+TRANSCRIPT_FORMAT=txt ./build/linux-debug/transcriptor "prueba.mp3"
+```
+
+**Windows (CMD)**
+
+```bat
+build\windows-debug\transcriptor.exe --list-backends
+set "TRANSCRIPT_FORMAT=txt"
+build\windows-debug\transcriptor.exe "prueba.mp3"
+set "TRANSCRIPT_FORMAT="
+```
+
+En CMD, `set` afecta a la sesión actual. La última línea elimina la variable.
+`g_print` y `g_printerr` escriben en consola. Para investigar problemas de
+memoria en Linux puedes usar GDB o Valgrind.
 
 ## Qué NO tocar sin entenderlo antes
 
@@ -148,11 +169,12 @@ Reglas al añadir/mover textos de la GUI:
   interrupción. Mantén fuera de ellos GLib, las reservas y los mensajes.
 - El **bucle de eventos** de `controller.c`: la GUI recibe eventos en su
   hilo; modificar la entrega rompe toda la interfaz.
-- El puerto GTK de vcpkg usa X11. Conserva la preparación en
+- En Linux, el puerto GTK de vcpkg usa X11. Conserva la preparación en
   `src/app/desktop_linux.c` mientras se necesite XWayland.
 
 ## Windows
 
-Los presets `windows` y `windows-debug` están preparados para MSVC x64.
-La [guía de compilación](COMPILACION.md#windows-x64) describe las
-herramientas y el flujo de prueba nativo.
+Windows 11 x64 sigue en fase experimental. Los perfiles `windows` y
+`windows-debug` compilaron con MSVC y pasaron las pruebas de transcripción
+por consola. Para comprobar la interfaz, repite la
+[prueba de ventana desde el escritorio](COMPILACION.md#comprobar-la-ventana-de-windows).

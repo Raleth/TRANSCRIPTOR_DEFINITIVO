@@ -2,7 +2,9 @@
 
 Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg**.
 
-> Native Linux and Windows x64 builds. See the [migration and validation report](docs/MIGRACION_MULTIPLATAFORMA.md) and [function inventory](docs/INVENTARIO_FUNCIONES.md) in Spanish.
+> **Windows 11 x64 is experimental and may be unstable.** Both Release and Debug build with MSVC. Command-line transcription has been tested. Interactive Windows desktop testing is still pending.
+>
+> Linux x64 builds in both configurations and passed the GTK window test on X11.
 
 ## Features
 
@@ -18,58 +20,89 @@ Transcribe audio and video to text using **GTK 4**, **whisper.cpp** and **ffmpeg
 
 ## Build
 
-Linux x64 uses Bash and CMake. Windows x64 uses MSVC and native CMake presets.
-The [build guide](docs/COMPILACION.md) covers system packages, Windows commands,
-local installation, and troubleshooting in Spanish.
-
-After installing the prerequisites, run these commands from your project checkout.
+Install the [system prerequisites](docs/COMPILACION.md) (guide in Spanish) and open a terminal in the project root.
+If you have neither a local `vcpkg/` directory nor a clone configured through `VCPKG_ROOT`, run these commands once per machine.
 
 ```sh
 git clone https://github.com/microsoft/vcpkg.git vcpkg
 git -C vcpkg checkout --detach ea1a7396b05637a53bf23c078647ecc0edee4b80
-./build.sh linux
-./build/linux/transcriptor
 ```
 
-The first configure bootstraps vcpkg and installs the manifest dependencies.
-Use `./build.sh linux --debug` for Debug, `./build.sh linux --clean` to
-recreate Release, and `./build.sh help` to list the options.
+### Linux x64 · Bash
+
+Each build runs CTest. `./test.sh` also runs the repository checks.
+
+```sh
+./build.sh linux
+./build.sh linux --debug
+./test.sh
+```
+
+### Windows mini PC · CMD or PowerShell
+
+After [checking synchronization](docs/COMPILACION.md#mini-pc-con-windows),
+open a terminal in the project folder and choose one configuration. The script
+loads Visual Studio, builds and runs CTest in the same session.
+
+```bat
+.\compilar-minipc.cmd
+.\compilar-minipc.cmd debug
+```
+
+The executables are under `C:\Build\TRANSCRIPTOR_DEFINITIVO\Modular-Release`
+and `C:\Build\TRANSCRIPTOR_DEFINITIVO\Modular-Debug`.
+
+### Windows x64 · Local checkout
+
+Open **x64 Native Tools Command Prompt for VS 2022** in the project root.
+If you prepared a local vcpkg clone, run `set "VCPKG_ROOT=%CD%\vcpkg"`.
+
+```bat
+cmake --preset windows
+cmake --build --preset windows --parallel 4
+ctest --preset windows
+
+cmake --preset windows-debug
+cmake --build --preset windows-debug --parallel 4
+ctest --preset windows-debug
+```
 
 ## Usage
 
-| Command | Action |
-|---|---|
-| `./transcriptor` | Opens the GTK GUI |
-| `./transcriptor /path/to/folder` | Transcribes every audio/video file in the folder |
-| `./transcriptor a.mp4 b.mkv` | Transcribes the given files |
-| `./transcriptor --auto a.mp4` | On Linux, sends paths to a running GUI if present. Otherwise, processes the batch locally in the CLI |
-| `./transcriptor --url URL` | Downloads a public video with yt-dlp and transcribes it |
-| `./transcriptor --url URL --download-dir DIR` | Same, keeping the video in DIR |
+On the mini PC, replace `build\windows` with the script output folder. These Release examples assume a local checkout. For Debug, replace `build/linux` with `build/linux-debug` or `build\windows` with `build\windows-debug`. Replace `URL` with the public video address.
 
-Opening a window requires a graphical session. The CLI can run without a desktop. If `name_transcripcion.txt` exists, the next output becomes `name_transcripcion_2.txt`. The same rule applies to all formats.
+| Action | Linux (Bash) | Windows (CMD) |
+|---|---|---|
+| Open the window | `./build/linux/transcriptor` | `build\windows\transcriptor.exe` |
+| Show help | `./build/linux/transcriptor --help` | `build\windows\transcriptor.exe --help` |
+| Check backends | `./build/linux/transcriptor --list-backends` | `build\windows\transcriptor.exe --list-backends` |
+| Transcribe files | `./build/linux/transcriptor a.mp4 b.mkv` | `build\windows\transcriptor.exe a.mp4 b.mkv` |
+| Transcribe a folder | `./build/linux/transcriptor "My audio"` | `build\windows\transcriptor.exe "My audio"` |
+| Download and transcribe | `./build/linux/transcriptor --url "URL" --download-dir "Videos"` | `build\windows\transcriptor.exe --url "URL" --download-dir "Videos"` |
+
+Repeat `--url` for multiple videos or combine it with files and folders. The optional `--download-dir` sets the video folder. `OUTPUT_DIR` sets the transcript folder.
+
+The GUI requires a graphical session. The CLI runs without a desktop. With `--auto a.mp4`, Linux sends the file to an active window if one exists. Windows and Linux without an active window process it in the console. Use `--auto` with local paths only.
+
+If `name_transcripcion.txt` exists, the next output becomes `name_transcripcion_2.txt`. The same rule applies to all formats.
 
 In the GUI, choose **Folder…** and confirm with **Transcribe folder**.
 This immediately processes supported media in that folder, excluding
 subfolders. Relative output paths are resolved inside the selected folder.
 Individual files and URLs stay queued until you press **Process**.
 
-`--url` can be repeated and combined with local files/folders. In the GUI there
-is a URL field to queue public videos — queued URLs appear as rows in the list,
-just like files, and can be removed one by one — and, in Preferences, a
-persistent videos
-folder (default `~/Videos/Ana-Trans`) next to a notice with the yt-dlp tool
-status (installed and its path, or pending first download). The flow is
-**one click**: pressing Process downloads the queued URLs and, as each one
-finishes, transcribes it — together with the local files in the list. Ana-Trans installs the standalone yt-dlp executable for public videos and verifies its SHA-256 checksum.
+You can remove queued URLs individually. **Preferences** lets you change the video folder and check the status of `yt-dlp`. Press **Process** to download the queued videos and transcribe the batch together with any local files.
+
+Ana-Trans installs the standalone yt-dlp executable for public videos and verifies its SHA-256 checksum.
 The default location is `$HOME/.local/share/anatrans/tools/yt-dlp` on Linux and
 `%LOCALAPPDATA%\anatrans\tools\yt-dlp.exe` on Windows. Downloads use WinHTTP
 on Windows and curl, wget or wget2 on Linux. Video access is anonymous.
 
 yt-dlp's own progress (percent, speed, ETA and errors) is shown **live on the
-console** Ana-Trans was launched from, both in CLI and GUI mode; `[anatrans]`
+console** Ana-Trans was launched from, both in CLI and GUI mode. `[anatrans]`
 lines are also printed when installing the tool and before each download.
 
-Environment variables:
+### Environment variables
 
 | Variable | Description | Default |
 |---|---|---|
@@ -77,23 +110,16 @@ Environment variables:
 | `TRANSCRIPT_FORMAT` | Output format (`txt`, `markdown`, `latex`, `docx`, `pdf`) | `docx` |
 | `OUTPUT_DIR` | Output folder | `transcripciones/` |
 | `WHISPER_MODEL` | Path to a custom `.bin` model (custom mode) | — |
-| `FFMPEG_BIN` | ffmpeg executable | vcpkg build / `PATH` |
+| `FFMPEG_BIN` | ffmpeg executable | Windows installation / vcpkg / `PATH` |
 | `TRANSCRIBE_BACKEND` | `auto`, `cpu`, `openblas`, `cuda`, or `vulkan` | `auto` |
-| `ANATRANS_DOWNLOAD_DIR` | Folder for downloaded videos | `~/Videos/Ana-Trans` |
+| `ANATRANS_DOWNLOAD_DIR` | Folder for downloaded videos | `Ana-Trans` in the user's videos folder |
 | `ANATRANS_DATA_DIR` | Model and tool directory | GLib user data directory + anatrans |
 | `ANATRANS_CONFIG_DIR` | Directory for config.ini | GLib user config directory + anatrans |
 | `ANATRANS_YTDLP_BIN` | Alternative path to the yt-dlp executable | app-managed |
 
-Inspect backend availability:
+### Acceleration
 
-```sh
-./build/linux/transcriptor --list-backends
-```
-
-CUDA requires an NVIDIA GPU and driver. Vulkan can use AMD, NVIDIA, or Intel
-through a working Vulkan driver. OpenBLAS is a CPU backend. Explicitly
-requesting an unavailable backend fails in CLI; `auto` uses the documented CPU
-fallback.
+The default build includes OpenBLAS and Vulkan. CUDA requires a separate CUDA-enabled build, an NVIDIA GPU and its driver. See the [backend selection commands](docs/BACKENDS.md#cli).
 
 ## Models
 
@@ -114,15 +140,15 @@ The CLI downloads the selected model when needed. The GUI prepares all three eas
 ## Project layout
 
 ```
-CMakeLists.txt         Build system (CMake presets: linux, windows)
+CMakeLists.txt         Build configuration
+CMakePresets.json      linux, linux-debug, windows, windows-debug
 scripts/               Model download helper script
 src/                   Sources: GUI, CLI, pipeline and output formats
 ```
 
 ## Status & limitations
 
-- Work in progress / **incomplete**.
-- Visual review of the interface is pending.
+- In the [extended test run](docs/COMPILACION.md#verificación-de-esta-revisión), Linux passed all 14 tests in each configuration. Windows passed 13 and skipped `gui_test` in each configuration because the SSH session had no desktop.
 - The Linux GTK build uses X11 or XWayland. Desktop initialization sets `GDK_BACKEND=x11` only for the GUI.
 
 ## License
@@ -131,6 +157,8 @@ Not defined yet.
 
 ## Documentation
 
+- [Migration and validation report](docs/MIGRACION_MULTIPLATAFORMA.md)
+- [Function inventory](docs/INVENTARIO_FUNCIONES.md)
 - [Architecture](docs/ARQUITECTURA.md)
 - [Development guide](docs/GUIA_DE_DESARROLLO.md)
 - [Dependencies: own code vs third-party](docs/DEPENDENCIAS.md)
