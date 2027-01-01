@@ -13,6 +13,29 @@ Para una copia local sigue las instrucciones de [Linux](#linux-x64) o
 [Windows](#windows-x64). Si usas la réplica del mini PC, ve directamente al
 [procedimiento con directorios externos](#mini-pc-con-windows).
 
+## Limpieza automática de vcpkg
+
+Los cuatro presets de [CMakePresets.json](../CMakePresets.json) heredan
+`VCPKG_INSTALL_OPTIONS` del preset `base`. Al configurar con un preset, vcpkg
+aplica estas opciones a cada dependencia que compila correctamente.
+
+- `--clean-buildtrees-after-build` retira los subdirectorios de trabajo del
+  paquete en `buildtrees/` y conserva los registros de compilación.
+- `--clean-packages-after-build` elimina la copia temporal del paquete en
+  `packages/` una vez instalado.
+
+La limpieza conserva `vcpkg_installed/`, las descargas, la caché binaria y
+los ejecutables Debug y Release. No recorre los directorios de pruebas ni
+borra residuos de compilaciones anteriores. Si todas las dependencias ya
+están instaladas, es normal que el espacio ocupado apenas cambie.
+
+Para conservar los archivos intermedios durante un diagnóstico, ejecuta
+`cmake --preset linux -DVCPKG_INSTALL_OPTIONS=`. Sustituye `linux` por
+`linux-debug`, `windows` o `windows-debug` según el perfil. La siguiente
+configuración con el preset sin esa opción reactiva la limpieza.
+Puedes verificar las dos opciones en la entrada `VCPKG_INSTALL_OPTIONS`
+del archivo `CMakeCache.txt` del perfil.
+
 ## Linux x64
 
 Instala Git, CMake 3.25 o posterior, Ninja, Bash, GCC/G++ o Clang con soporte
