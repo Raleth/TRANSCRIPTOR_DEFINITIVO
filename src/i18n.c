@@ -7,10 +7,13 @@
  * ========================================================================== */
 
 #include "i18n.h"
+#include "i18n/i18n_platform.h"
+#include "resource_path.h"
 
 /* dependencias (libintl / libc, GLib) */
 #include <libintl.h>
 #include <locale.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <glib.h>
@@ -30,12 +33,11 @@ locale_dir (void)
     if (override != NULL && *override != '\0')
         return override;
 
-#ifdef I18N_INSTALL_LOCALEDIR
-    /* En desarrollo se priorizan los catálogos del árbol fuente; tras
-     * instalar la aplicación se usa el directorio de datos del sistema. */
-    if (!g_file_test (I18N_LOCALEDIR, G_FILE_TEST_IS_DIR))
-        return I18N_INSTALL_LOCALEDIR;
-#endif
+    static gchar *packaged_locale = NULL;
+    if (packaged_locale == NULL)
+        packaged_locale = resource_path ("locale");
+    if (packaged_locale != NULL)
+        return packaged_locale;
     return I18N_LOCALEDIR;
 }
 
@@ -97,8 +99,8 @@ has_catalog (const char *lang)
     return ok;
 }
 
-static gboolean
-is_c_locale (const char *locale_name)
+gboolean
+i18n_is_c_locale (const char *locale_name)
 {
     return locale_name != NULL &&
            (g_ascii_strcasecmp (locale_name, "C") == 0 ||
@@ -113,7 +115,7 @@ static gboolean
 use_non_c_messages_locale (void)
 {
     const char *current = setlocale (LC_MESSAGES, NULL);
-    if (!is_c_locale (current))
+    if (!i18n_is_c_locale (current))
         return TRUE;
 
     /* Si LC_ALL era C, LANG puede seguir apuntando al locale del usuario. */
@@ -123,14 +125,14 @@ use_non_c_messages_locale (void)
     };
     for (guint i = 0; i < G_N_ELEMENTS (env_names); i++) {
         const char *candidate = env_names[i];
-        if (candidate == NULL || *candidate == '\0' || is_c_locale (candidate))
+        if (candidate == NULL || *candidate == '\0' || i18n_is_c_locale (candidate))
             continue;
         if (setlocale (LC_MESSAGES, candidate) != NULL &&
-            !is_c_locale (setlocale (LC_MESSAGES, NULL)))
+            !i18n_is_c_locale (setlocale (LC_MESSAGES, NULL)))
             return TRUE;
     }
 
-    /* Nombres habituales en Linux. C.UTF-8 no sirve: gettext también lo
+    /* Nombres regionales que puede reconocer la biblioteca C. C.UTF-8 no sirve: gettext también lo
      * trata como locale C e ignora LANGUAGE. */
     static const char *const candidates[] = {
         "en_US.UTF-8", "en_US.utf8",
@@ -140,7 +142,7 @@ use_non_c_messages_locale (void)
     };
     for (guint i = 0; i < G_N_ELEMENTS (candidates); i++) {
         if (setlocale (LC_MESSAGES, candidates[i]) != NULL &&
-            !is_c_locale (setlocale (LC_MESSAGES, NULL)))
+            !i18n_is_c_locale (setlocale (LC_MESSAGES, NULL)))
             return TRUE;
     }
     return FALSE;
@@ -224,7 +226,7 @@ system_locale_matching_catalog (void)
 
     for (guint i = 0; names != NULL && names[i] != NULL; i++) {
         const char *candidate = names[i];
-        if (is_c_locale (candidate))
+        if (i18n_is_c_locale (candidate))
             continue;
 
         gchar *norm = normalize_locale (candidate);
@@ -285,7 +287,7 @@ i18n_set_language (const char *lang)
         return TRUE; /* ya está activo (idempotente) */
 
     if (g_strcmp0 (wanted, "sistema") == 0) {
-        g_unsetenv ("LANGUAGE");
+        set_gettext_language (NULL);
         if (setlocale (LC_MESSAGES, "") == NULL)
             return FALSE;
         g_free (g_lang);
@@ -298,38 +300,25 @@ i18n_set_language (const char *lang)
          * locales instalados. gettext selecciona el catálogo con LANGUAGE;
          * no se debe hacer fallar el cambio por setlocale("en"). */
         const char *previous_locale = setlocale (LC_MESSAGES, NULL);
-        g_setenv ("LANGUAGE", wanted, TRUE);
+        set_gettext_language (wanted);
 
         /* LANGUAGE es ignorado por gettext cuando LC_MESSAGES es C, POSIX o
          * una variante C.UTF-8. Hay que usar un locale regional real; C.UTF-8
          * no es suficiente aunque sea válido para setlocale(). */
-        if (is_c_locale (previous_locale)) {
+        if (i18n_is_c_locale (previous_locale)) {
             if (!use_non_c_messages_locale ()) {
                 if (g_lang != NULL && g_strcmp0 (g_lang, "sistema") != 0)
-                    g_setenv ("LANGUAGE", g_lang, TRUE);
+                    set_gettext_language (g_lang);
                 else
-                    g_unsetenv ("LANGUAGE");
+                    set_gettext_language (NULL);
                 return FALSE;
             }
         }
-        /* Cuando el locale previo no es de tipo C no hace falta reinvocar
-         * setlocale(): LANGUAGE basta y la invalidación real ocurre más abajo,
-         * incrementando _nl_msg_cat_cntr a mano. */
-
         g_free (g_lang);
         g_lang = g_strdup (wanted);
     }
 
-    /* gettext() cachea las traducciones ya resueltas y solo las recalcula
-     * cuando detecta que cambió su contador interno _nl_msg_cat_cntr. Ese
-     * contador NO se incrementa solo por tocar la variable de entorno
-     * LANGUAGE ni por llamar textdomain(); hay que incrementarlo a mano.
-     * Esta es la técnica documentada por el manual de GNU gettext para
-     * cambiar de idioma en caliente sin reiniciar el proceso. */
-    {
-        extern int _nl_msg_cat_cntr;
-        ++_nl_msg_cat_cntr;
-    }
+    /* GNU gettext vuelve a consultar LANGUAGE al establecer el dominio. */
     textdomain (I18N_PACKAGE);
 
     /* Notificar a la GUI para que re-pinte los textos. */

@@ -1,6 +1,9 @@
 # QA — Sistema unificado de verificación
 
-Punto de entrada único:
+## Linux x64
+
+Desde la raíz del proyecto, usa Bash para ejecutar los controles del
+repositorio y CTest.
 
 ```sh
 ./test.sh                # todo
@@ -9,6 +12,21 @@ Punto de entrada único:
 ./test.sh --check validation-i18n --verbose
 ./test.sh --test backend_test
 ```
+
+## Windows x64
+
+Tras [compilar con MSVC](../docs/COMPILACION.md#windows-x64), ejecuta CTest
+en CMD desde la raíz de una copia local. Elige el perfil compilado.
+
+```bat
+ctest --preset windows
+ctest --preset windows-debug
+```
+
+En el [mini PC](../docs/COMPILACION.md#mini-pc-con-windows) usa
+`ctest --test-dir` con la ruta externa de cada compilación. En la última
+tanda por SSH, `gui_test` quedó omitida en ambos perfiles. Para incluirla,
+[repite la prueba desde el escritorio](../docs/COMPILACION.md#comprobar-la-ventana-de-windows).
 
 ## Estructura
 
@@ -22,16 +40,34 @@ qa/
 │   ├── 15-validation-whitespace.check.sh
 │   ├── 20-validation-i18n.check.sh
 │   ├── 30-build-configure.check.sh
-│   └── 40-build-compile.check.sh
+│   ├── 40-build-compile.check.sh
+│   ├── 45-build-vulkan-loader.check.sh
+│   └── 46-menu-registration.check.sh
 └── tests/
     ├── CMakeLists.txt  # descubre test.cmake automáticamente
+    ├── architecture/   # valida fuentes, contratos y selección en compile_commands.json
+    ├── fixtures/       # auxiliar de yt-dlp para pruebas locales
     └── integration/
-        ├── backend/test.c + test.cmake
-        ├── i18n-catalogs/test.c + test.cmake
-        └── i18n-layout/test.c + test.cmake
+        ├── backend/ · cli/ · controller-download/
+        ├── download/ · download-install/
+        ├── i18n-catalogs/ · i18n-layout/
+        ├── platform/ · portability/
+        └── desktop/ · gui/ · http/ · transcription/  # opcionales
 ```
 
-`scripts/build-mo.sh` y `scripts/download-ggml-model.sh` permanecen en `scripts/` por ser operativos, no verificaciones.
+Las pruebas de descargas usan un ejecutable C de prueba en `qa/tests/fixtures`. `portability_test` comprueba preferencias, rutas Unicode y los cinco formatos sin necesitar red.
+
+`platform_test` comprueba argumentos, salida, estado del hijo, bloqueos,
+señales y limpieza. En Windows, `pipe_test` añade escrituras vacías y dos
+bloques de 64 KiB. `desktop_test` prueba la entrega de rutas en un bus privado
+de Linux. `gui_test` usa una ventana real y marca la omisión con código 77
+cuando no hay escritorio. `http_test` solo escucha en la interfaz local.
+`transcription_test` requiere un WAV breve con voz y un modelo, admite Silero
+local y comprueba dos transcripciones homónimas y un fallo intermedio.
+También inicia una carpeta con voz real y comprueba que el lote excluye
+subcarpetas, archivos manuales y URL pendientes. `gui_test` verifica que
+agregar archivos o una URL por separado no dispara el procesamiento.
+Véanse las [opciones de compilación](../docs/COMPILACION.md#verificación-de-esta-revisión).
 
 ## Cómo agregar
 
@@ -47,8 +83,8 @@ El runner lo descubre por `NN` (orden) y categoría. Sin tocar `run.sh`.
 ana_add_test(
     NAME mi_test
     CATEGORY unit
-    SOURCES "${CMAKE_CURRENT_LIST_DIR}/test.c" "${PROJECT_SOURCE_DIR}/src/foo.c"
-    LIBRARIES PkgConfig::GTK4
+    SOURCES "${CMAKE_CURRENT_LIST_DIR}/test.c"
+    LIBRARIES ana_core
     DEFINITIONS FOO=1
 )
 ```

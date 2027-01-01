@@ -3,22 +3,18 @@
 Objetivo de este documento: que una persona sin contexto pueda **compilar,
 entender y modificar** Ana-Trans con seguridad.
 
-## Compilar (Linux)
+## Compilar
 
-```sh
-# 1) vcpkg (una sola vez; no se sube al repositorio)
-git clone https://github.com/microsoft/vcpkg.git vcpkg
+Prepara las herramientas y vcpkg según la [guía de compilación](COMPILACION.md).
+Ejecuta los comandos desde la raíz de tu copia local.
 
-# 2) configurar, compilar y probar en un solo paso
-#    (la 1ª vez tarda: compila GTK, ffmpeg, whisper...)
-./build.sh linux
+| Plataforma | Release | Debug |
+|---|---|---|
+| Linux x64 (Bash) | `./build.sh linux` | `./build.sh linux --debug` |
+| Windows x64 (CMD con MSVC) | `cmake --preset windows && cmake --build --preset windows --parallel 4 && ctest --preset windows` | `cmake --preset windows-debug && cmake --build --preset windows-debug --parallel 4 && ctest --preset windows-debug` |
 
-# 3) ejecutar
-./build/linux/transcriptor                          # GUI
-./build/linux/transcriptor /ruta/a/carpeta          # CLI: lote
-```
-
-Más detalles (requisitos, Windows) en el `README.md`.
+La réplica del [mini PC](COMPILACION.md#mini-pc-con-windows) usa directorios
+externos para ambas compilaciones.
 
 ## Estructura de `src/`
 
@@ -39,9 +35,29 @@ Más detalles (requisitos, Windows) en el `README.md`.
 | `models.c` | Modelos del modo sencillo (catálogo + descarga) |
 | `cleanup.c` | WAV temporales y limpieza ante señales |
 
-Cada módulo tiene su `.h` (interfaz pública documentada) y su `.c`
-(implementación). **Todas las funciones internas son `static`**: solo se
-expone en el `.h` lo que otros módulos deben usar.
+El archivo central de cada módulo define las decisiones comunes. Las
+funciones privadas de una unidad son `static`. Las llamadas entre unidades
+tienen prototipo en un encabezado público o en un contrato interno.
+Consulta el [inventario](INVENTARIO_FUNCIONES.md) y el
+[informe de migración](MIGRACION_MULTIPLATAFORMA.md).
+
+## Añadir una operación o un sistema
+
+1. Comprueba si la biblioteca estándar, GLib/GIO o un módulo existente ya
+   resuelven la operación. En ese caso añade una sola implementación.
+2. Si solo difiere un paso, declara ese paso en `<nombre>_platform.h`.
+   Documenta errores, memoria, hilo y duración de cada parámetro. Usa un tipo
+   opaco cuando cambie la representación del recurso.
+3. Incluye ese mismo encabezado en las variantes `_linux.c` y `_windows.c`.
+   La llamada central usa el nombre del contrato. Declara las dos rutas en
+   CMake mediante una sola entrada `src/<módulo>/<nombre>_${ana_platform}.c`
+   dentro del destino propietario.
+4. Enlaza la prueba con `ana_download`, `ana_core` o `ana_gui`. Prueba un caso
+   válido, un fallo y la liberación de recursos en ambos sistemas.
+5. Para una plataforma adicional, amplía la selección al inicio de CMake,
+   incorpora las variantes de los ocho contratos, revisa herramientas, enlace,
+   instalación y presets. Actualiza también la lista y el patrón de sufijos en
+   [la comprobación de arquitectura](../qa/tests/architecture/check.cmake).
 
 ## Convenciones del código
 
@@ -68,7 +84,7 @@ expone en el `.h` lo que otros módulos deben usar.
    extension, función `write`) y la función `fmt_<x>_register()`.
 2. Declara y llama `fmt_<x>_register()` dentro de `formats_init()`
    (`src/formats.c`).
-3. Añade el archivo a `add_executable` en `CMakeLists.txt`.
+3. Añade el archivo a `ana_core` en `CMakeLists.txt`.
 4. El resto (desplegable de la GUI, CLI, configuración) funciona solo.
 
 Modelo a imitar: `src/fmt_markdown.c` (el más corto).
@@ -83,12 +99,11 @@ idioma base (los `msgid` son las cadenas en español) y el cambio de idioma es
    `msgstr`.
 2. Completa la cabecera del catálogo: `Language: <codigo>`,
    `X-Display-Name: <nombre propio>` y `X-Text-Direction: ltr` o `rtl`.
-3. Recompila: `./build.sh linux` (o `scripts/build-mo.sh`). Además del
-   catálogo `locale/<codigo>/LC_MESSAGES/transcriptor.mo`, se genera el archivo
-   de metadatos `locale/<codigo>/transcriptor.lang`.
-4. Verifica: `scripts/check-i18n.sh` (metadatos, catálogos, completitud y
-   placeholders) y `ctest --test-dir build/linux` (anchos, registro de idiomas,
-   dirección RTL y cambio en caliente).
+3. Compila el perfil elegido. Los catálogos y sus metadatos se generan en
+   `share/transcriptor/locale/` dentro del directorio de compilación.
+4. En Linux, ejecuta `./test.sh --check validation-i18n` para validar metadatos,
+   claves y marcadores de formato. En ambos sistemas, CTest comprueba los
+   idiomas, su dirección y el cambio de idioma en caliente.
 
 No es necesario modificar `src/`, `CMakeLists.txt` ni las pruebas. El selector
 descubre automáticamente cualquier catálogo instalado y obtiene su nombre y
@@ -107,9 +122,8 @@ Reglas al añadir/mover textos de la GUI:
 ## Añadir un modelo al modo sencillo
 
 1. Añade una entrada a `k_models` en `src/models.c` con `id`, `filename`
-   (`ggml-<id>.bin`), `label` y `desc`.
-2. Comprueba que `scripts/download-ggml-model.sh` acepta ese `id` (la lista
-   está en la variable `models` del script). Si no, añádelo allí.
+   (`ggml-<id>.bin`), `label`, `desc`, tamaño en bytes y SHA-256.
+2. Contrasta el tamaño y el SHA-256 con la publicación del modelo y verifica la descarga desde un perfil vacío en ambos sistemas.
 
 ## Modificar la GUI
 
@@ -125,28 +139,42 @@ Reglas al añadir/mover textos de la GUI:
 
 ## Depurar
 
-- La **CLI** es la vía más rápida (sin ventanas):
-  `./build/linux/transcriptor /tmp/prueba.mp3`.
-- `g_print`/`g_printerr` salen por consola; en la GUI el log también se imprime.
-- Para problemas de transcripción prueba con el modelo `small` (rápido) y
-  `TRANSCRIPT_FORMAT=txt`.
-- Para comprobar la disponibilidad real de aceleradores usa
-  `./build/linux/transcriptor --list-backends`. CUDA exige NVIDIA; Vulkan
-  también puede funcionar con AMD o Intel.
-- `gdb ./build/linux/transcriptor` y `valgrind` funcionan con normalidad.
+Para aislar un problema de transcripción, prueba un archivo local en la
+consola y salida de texto. Los ejemplos usan los binarios Debug y el modelo
+configurado. Para usar `small`, elige **Rápido** en la pestaña **Transcripción** del modo sencillo.
+
+**Linux (Bash)**
+
+```sh
+./build/linux-debug/transcriptor --list-backends
+TRANSCRIPT_FORMAT=txt ./build/linux-debug/transcriptor "prueba.mp3"
+```
+
+**Windows (CMD)**
+
+```bat
+build\windows-debug\transcriptor.exe --list-backends
+set "TRANSCRIPT_FORMAT=txt"
+build\windows-debug\transcriptor.exe "prueba.mp3"
+set "TRANSCRIPT_FORMAT="
+```
+
+En CMD, `set` afecta a la sesión actual. La última línea elimina la variable.
+`g_print` y `g_printerr` escriben en consola. Para investigar problemas de
+memoria en Linux puedes usar GDB o Valgrind.
 
 ## Qué NO tocar sin entenderlo antes
 
-- Los **handlers de señal** de `cleanup.c`: solo pueden usar operaciones
-  async-signal-safe (`unlink`, `rmdir`, `_exit`). Añadir `g_*` ahí es un bug.
+- Los manejadores de `src/cleanup/` usan las rutas preparadas antes de la
+  interrupción. Mantén fuera de ellos GLib, las reservas y los mensajes.
 - El **bucle de eventos** de `controller.c`: la GUI recibe eventos en su
   hilo; modificar la entrega rompe toda la interfaz.
-- La línea `g_setenv ("GDK_BACKEND", "x11", TRUE)` de `main.c`: quitarla hace
-  que la GUI no abra en sesiones Wayland con el GTK de vcpkg.
+- En Linux, el puerto GTK de vcpkg usa X11. Conserva la preparación en
+  `src/app/desktop_linux.c` mientras se necesite XWayland.
 
-## Windows (estado pendiente)
+## Windows
 
-Existe el objetivo `./build.sh windows` (preset `windows`), pero **no está
-verificado**. Faltan por revisar, como mínimo: el script de descarga de
-modelos (es un `.sh`), las rutas de datos (`g_get_user_data_dir()`), el
-backend de GTK y la compilación de `cleanup.c` (`#ifdef _WIN32`).
+Windows 11 x64 sigue en fase experimental. Los perfiles `windows` y
+`windows-debug` compilaron con MSVC y pasaron las pruebas de transcripción
+por consola. Para comprobar la interfaz, repite la
+[prueba de ventana desde el escritorio](COMPILACION.md#comprobar-la-ventana-de-windows).

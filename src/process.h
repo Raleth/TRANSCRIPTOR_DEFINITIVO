@@ -17,7 +17,7 @@ G_BEGIN_DECLS
  *   1) ffmpeg lo convierte a WAV PCM16 mono 16 kHz (audio.c);
  *   2) whisper transcribe el WAV y guarda la transcripción en
  *      <output_dir>/<nombre>_transcripcion.<ext> usando el FormatWriter
- *      indicado.
+ *      indicado. Si el nombre existe se añaden sufijos _2, _3, etc.
  */
 
 /* Reporte de un archivo del lote (válido solo durante la llamada al callback). */
@@ -51,7 +51,7 @@ typedef void (*ProcessProgressCb) (int files_done, int total_files, int file_per
 int process_run_batch (const char *const *files, int n_files,
                        const char *output_dir,
                        const char *model_path,
-                        TranscribeBackend backend,
+                       TranscribeBackend backend,
                        const char *language,
                        const FormatWriter *writer,
                        ProcessProgressCb progress,

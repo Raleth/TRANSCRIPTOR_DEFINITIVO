@@ -36,8 +36,10 @@ whisper_progress_forward (struct whisper_context *ctx,
                           void                  *user_data)
 {
     ProgressPack *pack = user_data;
+    /* Con VAD y fragmentos breves, el último salto de Whisper puede
+     * sobrepasar la duración del audio. Respetar el contrato 0..100. */
     if (pack->cb != NULL)
-        pack->cb (progress, pack->user_data);
+        pack->cb (CLAMP (progress, 0, 100), pack->user_data);
 }
 
 /* ---------------------------------------------------------------------------
@@ -65,7 +67,7 @@ read_le16 (const guint8 *p)
 static gboolean
 read_wav_mono (const char *path, float **samples_out, int *n_out, GError **error)
 {
-    FILE *f = fopen (path, "rb");
+    FILE *f = g_fopen (path, "rb");
     if (f == NULL) {
         g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (errno),
                      "No se pudo abrir el WAV: %s", path);

@@ -22,6 +22,22 @@ reúne los archivos de entrada y quién muestra el resultado.
 
 ## Mapa de módulos
 
+La CLI y GTK comparten el motor y los escritores. [CMake](../CMakeLists.txt) fija
+`ana_platform` para el destino solicitado y compila cada fuente de producción
+una vez. Los adaptadores incluyen un contrato interno común. El [informe
+técnico](MIGRACION_MULTIPLATAFORMA.md) detalla la selección y las pruebas.
+
+| Destino CMake | Código común | Parte nativa |
+|---|---|---|
+| `ana_download` | Configuración, catálogo, gestión de herramientas, transferencias y recursos | Argumentos, lanzamiento de procesos, ubicación del ejecutable y HTTP |
+| `ana_core` | Lotes, audio, Whisper, aceleración, eventos, formatos, limpieza e idiomas | Bloqueo e interrupciones, entorno de gettext |
+| `ana_gui` | Ventana y cola GTK | Preparación del escritorio |
+| `transcriptor` | Arranque y CLI | Comportamiento de `--auto` y su texto de ayuda |
+
+En Linux, `--auto` entrega las rutas a la aplicación activa por el bus de
+sesión. Sin receptor las procesa en la CLI. En Windows ejecuta el lote local.
+La detección de un escritorio solo se realiza para el arranque sin argumentos.
+
 ```
                    Entrada (carpeta / archivos sueltos)
                                │
@@ -60,7 +76,10 @@ reúne los archivos de entrada y quién muestra el resultado.
 
 | Módulo | Responsabilidad | Lo usa |
 |---|---|---|
-| `batch.c` | Enumerar/filtrar/ordenar archivos de audio/video | `main.c`, `gui.c` |
+| `batch.c` | Enumerar/filtrar/ordenar archivos de audio/video | `main.c`, `gui.c`, `controller.c` |
+| `transfer.c` | Copia local, validación, temporales e instalación. Delega HTTP en `transfer/` | `models.c`, `download.c` |
+| `launch.c` | Contrato síncrono para capturar un flujo y el estado de salida | `audio.c`, `download.c`, `transfer/transfer_linux.c` |
+| `resource_path.c` | Búsqueda relativa al ejecutable de desarrollo o instalado | `config.c`, `i18n.c` |
 | `download.c` | yt-dlp standalone gestionado + descarga de URLs públicas | `main.c`, `controller.c` |
 | `config.c` | Preferencias: env > `config.ini` > valor por defecto | casi todos |
 | `audio.c` | Conversión a WAV con ffmpeg | `process.c` |
@@ -78,8 +97,8 @@ reúne los archivos de entrada y quién muestra el resultado.
   `.bin` de whisper.cpp (campo de la GUI o `WHISPER_MODEL`).
 - **Modo sencillo** (`model-mode=easy`, el **valor por defecto**): hay 3
   modelos conocidos en `models.c` (Preciso/Equilibrado/Rápido). Se descargan
-  automáticamente los que falten (guarda en `g_get_user_data_dir()/anatrans/models`)
-  y la GUI muestra su estado.
+  automáticamente los que falten en la GUI. La CLI prepara el modelo seleccionado.
+  Se guardan en `g_get_user_data_dir()/anatrans/models` y la GUI muestra su estado.
 
 ## Configuración
 
@@ -105,9 +124,18 @@ prioridad es CUDA → Vulkan → OpenBLAS → CPU.
 Los catálogos de interfaz viven en `po/` y usan español como idioma base.
 Además de las traducciones, cada cabecera `.po` declara `Language`,
 `X-Display-Name` y `X-Text-Direction`. Durante la compilación,
-`scripts/build-mo.sh` genera el `.mo` y un archivo `transcriptor.lang` con esos
+`cmake/BuildCatalog.cmake` genera el `.mo` y un archivo `transcriptor.lang` con esos
 metadatos. La GUI descubre ambos recursos dinámicamente; añadir un catálogo no
 requiere registrarlo en el código, CMake ni las pruebas.
+
+## Entrada de carpetas
+
+Confirmar **Transcribir carpeta** llama a `controller_start_folder`. Este
+enumera los medios del primer nivel y lanza `controller_start` con una
+copia de las opciones, solo esos archivos y cero URL. La salida relativa
+se resuelve dentro de la carpeta. La cola manual y su ruta de salida
+se conservan para **Procesar**. Cancelar, elegir una carpeta sin medios
+compatibles o encontrar un trabajo en curso deja el motor como estaba.
 
 ## Concurrencia
 
@@ -115,9 +143,12 @@ requiere registrarlo en el código, CMake ni las pruebas.
   solo publica eventos.
 - Los eventos se entregan a la GUI en el **hilo del main loop** mediante
   `g_idle_add`; el callback de la GUI solo pinta.
-- La **limpieza** (`cleanup.c`) instala manejadores de `SIGINT`/`SIGTERM`/
-  `SIGHUP` y `atexit` para borrar los WAV temporales si el programa muere a
-  mitad de un lote. Sus handlers usan solo operaciones async-signal-safe.
+- `controller_shutdown` espera al hilo e invalida eventos todavía pendientes
+  de esa sesión. El cierre de la ventana se aplaza mientras haya trabajo.
+- `cleanup.c` registra una salida con `atexit` y protege cada directorio de
+  lote con un marcador bloqueado. Los adaptadores vigilan `SIGINT` y `SIGTERM`.
+  Linux incluye `SIGHUP`. Un barrido posterior exige que el directorio tenga
+  más de una hora, contenga el marcador y se pueda adquirir su bloqueo.
 
 ## Decisiones de diseño clave
 
@@ -127,6 +158,8 @@ requiere registrarlo en el código, CMake ni las pruebas.
    del usuario solo recibe los documentos finales.
 3. **El modelo whisper se carga una vez por lote** y se reutiliza en todos los
    archivos (aunque ahorrar memoria sea relevante, evita el coste de carga).
-4. **`GDK_BACKEND=x11` forzado** en `main.c`: el GTK compilado por vcpkg solo
-   trae el backend X11 (sin Wayland), y sin esta línea la app no abre en
-   sesiones Wayland.
+4. [El adaptador de escritorio de Linux](../src/app/desktop_linux.c) prepara
+   X11 para GTK. En Wayland se necesita XWayland.
+5. Cada escritor recibe una ruta provisional dentro del lote. Tras escribir,
+   `process.c` copia el resultado sin reemplazar el destino. Si está ocupado,
+   intenta `_2`, `_3` y sucesivos antes de la extensión.

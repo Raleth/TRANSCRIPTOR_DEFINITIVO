@@ -8,6 +8,8 @@
 #include "formats.h"
 
 /* dependencias (cairo/Pango llegan con GTK) */
+#include <glib/gstdio.h>
+#include <stdio.h>
 #include <cairo.h>
 #include <cairo-pdf.h>
 #include <pango/pangocairo.h>
@@ -52,16 +54,31 @@ render_paragraph (cairo_t *cr, const char *text, const char *font, double *y)
     g_object_unref (layout);
 }
 
+static cairo_status_t
+write_pdf_bytes (void *stream, const unsigned char *data, unsigned int length)
+{
+    return fwrite (data, 1, length, stream) == length
+        ? CAIRO_STATUS_SUCCESS : CAIRO_STATUS_WRITE_ERROR;
+}
+
 static gboolean
 pdf_write (const TranscriptDocument *doc, const char *out_path, GError **error)
 {
-    cairo_surface_t *surface = cairo_pdf_surface_create (out_path, PAGE_W, PAGE_H);
+    FILE *file = g_fopen (out_path, "wb");
+    if (file == NULL) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "No se pudo abrir el PDF %s", out_path);
+        return FALSE;
+    }
+    cairo_surface_t *surface = cairo_pdf_surface_create_for_stream (
+        write_pdf_bytes, file, PAGE_W, PAGE_H);
     cairo_status_t status = cairo_surface_status (surface);
     if (status != CAIRO_STATUS_SUCCESS) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
                      "No se pudo crear el PDF %s: %s", out_path,
                      cairo_status_to_string (status));
         cairo_surface_destroy (surface);
+        fclose (file);
         return FALSE;
     }
 
@@ -85,8 +102,20 @@ pdf_write (const TranscriptDocument *doc, const char *out_path, GError **error)
     }
 
     cairo_show_page (cr);
+    status = cairo_status (cr);
     cairo_destroy (cr);
+    cairo_surface_finish (surface);
+    if (status == CAIRO_STATUS_SUCCESS)
+        status = cairo_surface_status (surface);
     cairo_surface_destroy (surface);
+    if (fclose (file) != 0)
+        status = CAIRO_STATUS_WRITE_ERROR;
+    if (status != CAIRO_STATUS_SUCCESS) {
+        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                     "No se pudo escribir el PDF %s: %s", out_path,
+                     cairo_status_to_string (status));
+        return FALSE;
+    }
     return TRUE;
 }
 

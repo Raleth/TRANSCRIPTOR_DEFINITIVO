@@ -63,6 +63,22 @@ msgstr "就绪。"
 msgid "Seleccionar carpeta de entrada"
 msgstr "选择输入文件夹"
 
+#: src/gui.c
+msgid "Transcribir carpeta"
+msgstr "转写文件夹"
+
+#: src/gui.c
+msgid "Selecciona una carpeta local."
+msgstr "请选择本地文件夹。"
+
+#: src/gui.c
+msgid "No se encontró el modelo de transcripción."
+msgstr "找不到转写模型。"
+
+#: src/gui.c
+msgid "La carpeta no contiene archivos de audio o vídeo compatibles."
+msgstr "此文件夹中没有支持的音频或视频文件。"
+
 #: src/gui.c src/models.c
 msgid "Agregar archivos de audio/video"
 msgstr "添加音视频文件"
@@ -281,8 +297,8 @@ msgid "Entrada:"
 msgstr "输入："
 
 #: src/gui.c src/models.c
-msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
-msgstr "没有文件。请选择文件夹或添加文件。"
+msgid "Sin archivos ni URL pendientes de procesamiento manual."
+msgstr "没有等待手动处理的文件或网址。"
 
 #: src/gui.c src/models.c
 msgid "Salida:"

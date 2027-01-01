@@ -46,14 +46,14 @@ typedef enum {
  */
 typedef struct {
     ControllerEventType type;
-    int         done;          /* PROGRESS/REPORT: índice 1-based */
+    int         done;          /* PROGRESS: completados, REPORT: índice desde 1 */
     int         total;         /* tamaño del lote */
     int         file_percent;  /* PROGRESS: 0-100 del archivo actual */
     int         ok_count;      /* FINISHED */
     const char *file;          /* PROGRESS/REPORT: archivo actual */
     const char *phase;         /* PROGRESS: modelo/convirtiendo/transcribiendo/listo */
     const char *message;       /* REPORT: detalle o error */
-    gboolean    success;       /* REPORT */
+    gboolean    success;       /* REPORT: individual, FINISHED: todos correctos */
 } ControllerEvent;
 
 typedef void (*ControllerEventCb) (const ControllerEvent *event, gpointer user_data);
@@ -69,6 +69,14 @@ void controller_init (void);
 gboolean controller_start (const ControllerJob *job,
                            ControllerEventCb event_cb,
                            gpointer user_data);
+
+/* [PROYECTO] Inicia solo los medios directamente dentro de folder.
+ * Toma de settings las opciones, nunca la cola de archivos ni las URL.
+ * Devuelve el número de archivos iniciados, 0 si está vacía o -1 y un
+ * GError si no se pudo leer o iniciar. El llamador conserva sus datos. */
+int controller_start_folder (const char *folder, const ControllerJob *settings,
+                             ControllerEventCb event_cb, gpointer user_data,
+                             GError **error);
 
 /*
  * Lanza la descarga de un modelo del modo sencillo en segundo plano.
@@ -90,7 +98,8 @@ gboolean controller_download_missing_models (ControllerEventCb event_cb,
 /* TRUE si hay un lote en curso. */
 gboolean controller_is_running (void);
 
-/* Espera a que el lote termine y libera recursos (para la salida). */
+/* En el hilo principal, espera al lote, libera recursos y descarta las
+ * entregas que quedaran pendientes antes de destruir su destinatario. */
 void controller_shutdown (void);
 
 G_END_DECLS

@@ -63,6 +63,22 @@ msgstr "Pronto."
 msgid "Seleccionar carpeta de entrada"
 msgstr "Selecionar pasta de entrada"
 
+#: src/gui.c
+msgid "Transcribir carpeta"
+msgstr "Transcrever pasta"
+
+#: src/gui.c
+msgid "Selecciona una carpeta local."
+msgstr "Selecione uma pasta local."
+
+#: src/gui.c
+msgid "No se encontró el modelo de transcripción."
+msgstr "Modelo de transcrição não encontrado."
+
+#: src/gui.c
+msgid "La carpeta no contiene archivos de audio o vídeo compatibles."
+msgstr "A pasta não contém arquivos de áudio ou vídeo compatíveis."
+
 #: src/gui.c src/models.c
 msgid "Agregar archivos de audio/video"
 msgstr "Adicionar arquivos de áudio/vídeo"
@@ -281,8 +297,8 @@ msgid "Entrada:"
 msgstr "Entrada:"
 
 #: src/gui.c src/models.c
-msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
-msgstr "Sem arquivos. Selecione uma pasta ou adicione arquivos."
+msgid "Sin archivos ni URL pendientes de procesamiento manual."
+msgstr "Não há arquivos ou URLs aguardando processamento manual."
 
 #: src/gui.c src/models.c
 msgid "Salida:"

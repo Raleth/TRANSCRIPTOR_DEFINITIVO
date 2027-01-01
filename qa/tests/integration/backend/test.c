@@ -8,13 +8,14 @@
 #include "backend.h"
 
 #include <glib.h>
+#if ANA_EXPECT_BLAS
 #include <ggml.h>
 #include <ggml-backend.h>
 #include <ggml-blas.h>
 #include <ggml-alloc.h>
 
 #include <math.h>
-#include <time.h>
+#endif
 
 static void
 test_backend_strings (void)
@@ -48,6 +49,12 @@ test_backend_detection (void)
     g_assert_cmpuint (list->len, ==, 5);
     g_assert_true (backend_is_available (TRANSCRIBE_BACKEND_CPU));
     g_assert_true (backend_is_available (TRANSCRIBE_BACKEND_AUTO));
+    g_assert_cmpint (backend_info (TRANSCRIBE_BACKEND_OPENBLAS)->status != BACKEND_STATUS_NOT_COMPILED,
+                     ==, ANA_EXPECT_BLAS);
+    g_assert_cmpint (backend_info (TRANSCRIBE_BACKEND_CUDA)->status != BACKEND_STATUS_NOT_COMPILED,
+                     ==, ANA_EXPECT_CUDA);
+    g_assert_cmpint (backend_info (TRANSCRIBE_BACKEND_VULKAN)->status != BACKEND_STATUS_NOT_COMPILED,
+                     ==, ANA_EXPECT_VULKAN);
 
     TranscribeBackend resolved = backend_resolve (TRANSCRIBE_BACKEND_AUTO);
     g_assert_true (backend_is_available (resolved));
@@ -66,14 +73,7 @@ test_backend_detection (void)
     backend_shutdown ();
 }
 
-static double
-monotonic_seconds (void)
-{
-    struct timespec ts;
-    clock_gettime (CLOCK_MONOTONIC, &ts);
-    return (double) ts.tv_sec + (double) ts.tv_nsec / 1000000000.0;
-}
-
+#if ANA_EXPECT_BLAS
 static void
 test_openblas_matmul (void)
 {
@@ -125,9 +125,9 @@ test_openblas_matmul (void)
     g_assert_nonnull (graph);
     ggml_build_forward_expand (graph, c);
 
-    double started = monotonic_seconds ();
+    gint64 started = g_get_monotonic_time ();
     enum ggml_status status = ggml_backend_graph_compute (blas, graph);
-    double elapsed = monotonic_seconds () - started;
+    double elapsed = (g_get_monotonic_time () - started) / (double) G_USEC_PER_SEC;
     g_assert_cmpint (status, ==, GGML_STATUS_SUCCESS);
 
     float *result = g_new (float, (gsize) n * (gsize) m);
@@ -152,6 +152,7 @@ test_openblas_matmul (void)
     ggml_free (ctx);
     ggml_backend_free (blas);
 }
+#endif
 
 int
 main (int argc, char **argv)
@@ -159,6 +160,8 @@ main (int argc, char **argv)
     g_test_init (&argc, &argv, NULL);
     g_test_add_func ("/backend/strings", test_backend_strings);
     g_test_add_func ("/backend/detection", test_backend_detection);
+#if ANA_EXPECT_BLAS
     g_test_add_func ("/backend/openblas/matmul", test_openblas_matmul);
+#endif
     return g_test_run ();
 }

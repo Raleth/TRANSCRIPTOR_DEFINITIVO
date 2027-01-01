@@ -2,25 +2,29 @@
  * models.c — catálogo y descarga de los modelos del modo sencillo.
  *
  * [PROYECTO]    Ana-Trans: definición de los 3 modelos, rutas de datos y
- *               ejecución del script de descarga.
- * [DEPENDENCIA] GLib (rutas, g_spawn); script download-ggml-model.sh.
+ *               verificación e instalación de los archivos descargados.
+ * [DEPENDENCIA] GLib y transfer.c.
  * ========================================================================== */
 
 #include "models.h"
+#include "config.h"
+#include "transfer.h"
 
 /* dependencias (GLib) */
 #include <glib/gstdio.h>
-#include <string.h>
 
 /* Los 3 modelos del modo sencillo. */
 static const KnownModel k_models[] = {
     { "large-v3-turbo", "ggml-large-v3-turbo.bin", "Preciso",
-      "Máxima fidelidad del habla; más lento y ocupa ~1.6 GB." },
+      "Máxima fidelidad del habla; más lento y ocupa ~1.6 GB.",
+      1624555275, "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69" },
     { "medium",         "ggml-medium.bin",         "Equilibrado",
-      "Buen balance entre calidad y velocidad; ~1.5 GB." },
+      "Buen balance entre calidad y velocidad; ~1.5 GB.",
+      1533763059, "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208" },
     { "small",          "ggml-small.bin",          "Rápido",
-      "El más veloz y ligero; algo menos preciso; ~0.5 GB." },
-    { NULL, NULL, NULL, NULL },
+      "El más veloz y ligero; algo menos preciso; ~0.5 GB.",
+      487601967, "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b" },
+    { 0 },
 };
 
 static gchar *g_models_dir = NULL;
@@ -47,8 +51,7 @@ const char *
 models_get_dir (void)
 {
     if (g_models_dir == NULL) {
-        g_models_dir = g_build_filename (g_get_user_data_dir (),
-                                         "anatrans", "models", NULL);
+        g_models_dir = g_build_filename (config_get_data_dir (), "models", NULL);
         g_mkdir_with_parents (g_models_dir, 0755);
     }
     return g_models_dir;
@@ -66,10 +69,13 @@ models_path (const char *id)
 gboolean
 models_is_downloaded (const char *id)
 {
-    gchar *path = models_path (id);
-    if (path == NULL)
+    const KnownModel *model = models_find (id);
+    if (model == NULL)
         return FALSE;
-    gboolean ok = g_file_test (path, G_FILE_TEST_IS_REGULAR);
+    gchar *path = models_path (id);
+    GStatBuf info;
+    gboolean ok = g_file_test (path, G_FILE_TEST_IS_REGULAR) && g_stat (path, &info) == 0 &&
+                  (guint64) info.st_size == model->size;
     g_free (path);
     return ok;
 }
@@ -97,68 +103,21 @@ models_download (const char *id, GError **error)
     if (models_is_downloaded (id))
         return TRUE; /* ya está descargado */
 
-    /* ubicación del script (definida por CMake en MODELS_SCRIPT_DIR) */
-#ifdef MODELS_SCRIPT_DIR
-    const char *script_dir = MODELS_SCRIPT_DIR;
-#else
-    const char *script_dir = "scripts"; /* último recurso: CWD */
-#endif
-    gchar *script = g_build_filename (script_dir, "download-ggml-model.sh", NULL);
-
-    if (!g_file_test (script, G_FILE_TEST_IS_REGULAR)) {
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                     "No se encontró el script de descarga: %s", script);
-        g_free (script);
-        return FALSE;
+    gchar *path = models_path (id);
+    gchar *tmp = transfer_temporary (path, error);
+    gboolean ok = FALSE;
+    if (tmp != NULL) {
+        gchar *url = g_strconcat ("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/",
+                                  m->filename, NULL);
+        g_print ("[anatrans] Descargando el modelo %s…\n", m->id);
+        ok = transfer_fetch (url, tmp, error) &&
+             transfer_verify (tmp, m->sha256, error) &&
+             transfer_install (tmp, path, error);
+        if (!ok)
+            g_remove (tmp);
+        g_free (url);
+        g_free (tmp);
     }
-
-    /* sh <script> <modelo> <carpeta_models> */
-    const char *argv[] = {
-        "sh", script, m->id, models_get_dir (), NULL,
-    };
-
-    gchar *stderr_buf = NULL;
-    gint exit_status = 0;
-
-    gboolean ok = g_spawn_sync (NULL,
-                                (char **) argv,
-                                NULL,
-                                G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL,
-                                NULL, NULL,
-                                NULL, &stderr_buf,
-                                &exit_status,
-                                error);
-
-    if (!ok) {
-        if (error != NULL && *error == NULL)
-            g_set_error (error, G_SPAWN_ERROR, G_SPAWN_ERROR_FAILED,
-                         "No se pudo ejecutar el script de descarga (¿falta 'sh'?).");
-        g_free (stderr_buf);
-        g_free (script);
-        return FALSE;
-    }
-
-    if (exit_status != 0) {
-        gchar *detail = (stderr_buf != NULL) ? g_strstrip (stderr_buf) : NULL;
-        g_set_error (error, G_SPAWN_ERROR, G_SPAWN_ERROR_FAILED,
-                     "La descarga del modelo %s falló%s%s",
-                     m->id,
-                     (detail != NULL && *detail != 0) ? ":\n" : "",
-                     (detail != NULL && *detail != 0) ? detail : "");
-        g_free (detail);
-        g_free (stderr_buf);
-        g_free (script);
-        return FALSE;
-    }
-
-    g_free (stderr_buf);
-    g_free (script);
-
-    if (!models_is_downloaded (id)) {
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                     "El script terminó pero no se generó el archivo del modelo.");
-        return FALSE;
-    }
-
-    return TRUE;
+    g_free (path);
+    return ok;
 }

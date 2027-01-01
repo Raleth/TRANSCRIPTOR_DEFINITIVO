@@ -12,7 +12,7 @@ G_BEGIN_DECLS
  * Fuentes de valor (en orden de prioridad):
  *   1) variable de entorno (override explícito);
  *   2) archivo de configuración del usuario (preferencias guardadas,
- *      $XDG_CONFIG_HOME/anatrans/config.ini);
+ *      g_get_user_config_dir()/anatrans/config.ini);
  *   3) valor por defecto.
  *
  * Variables de entorno:
@@ -32,7 +32,10 @@ G_BEGIN_DECLS
 /* Carga la configuración guardada (idempotente; no falla si no existe). */
 void config_init (void);
 
-/* Ruta del archivo de configuración del usuario. */
+/* Datos gestionados (modelos y herramientas), con override ANATRANS_DATA_DIR. */
+const char *config_get_data_dir (void);
+
+/* Ruta del archivo de configuración del usuario, con override ANATRANS_CONFIG_DIR. */
 const char *config_get_config_file (void);
 
 /* Nombre de la carpeta de salida por defecto. */
@@ -61,7 +64,7 @@ const char *config_get_transcript_format (void);
 const char *config_get_transcription_backend (void);
 void config_set_transcription_backend (const char *value);
 
-/* Modo de modelo: "custom" o "easy" (config > "custom"). */
+/* Modo de modelo: "custom" o "easy" (config > "easy"). */
 const char *config_get_model_mode (void);
 void config_set_model_mode (const char *value);
 

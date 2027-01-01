@@ -69,6 +69,7 @@ docx_write (const TranscriptDocument *doc, const char *out_path, GError **error)
         "</Relationships>\n");
 
     int zerr = 0;
+    /* libzip 1.11 acepta rutas UTF-8 directamente, también en Windows. */
     zip_t *z = zip_open (out_path, ZIP_CREATE | ZIP_TRUNCATE, &zerr);
     if (z == NULL) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
@@ -101,13 +102,12 @@ docx_write (const TranscriptDocument *doc, const char *out_path, GError **error)
     }
 
     if (ok) {
-        gchar *close_err = g_strdup (zip_strerror (z));
         if (zip_close (z) < 0) {
             g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                         "No se pudo cerrar el DOCX %s: %s", out_path, close_err);
+                         "No se pudo cerrar el DOCX %s: %s", out_path, zip_strerror (z));
+            zip_discard (z);
             ok = FALSE;
         }
-        g_free (close_err);
     } else {
         zip_discard (z);
     }
