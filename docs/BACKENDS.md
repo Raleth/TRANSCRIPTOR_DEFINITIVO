@@ -105,30 +105,22 @@ El manifiesto del proyecto (`vcpkg.json`) activa `ggml[blas]`, que resuelve
 OpenBLAS automáticamente en Linux mediante los ports `blas` y `cblas`.
 También activa `whisper-cpp[vulkan]`, que habilita transitivamente
 `ggml[vulkan]` junto con `shaderc` (host), `vulkan` y `vulkan-headers`.
-La instalación se ejecuta en **manifest mode**, por lo que no hay que pasar
-paquetes individuales a `vcpkg install`:
+CMake instala el manifiesto al configurar.
 
 ```sh
 cd /ruta/a/TRANSCRIPTOR_DEFINITIVO
-./vcpkg/vcpkg install --triplet x64-linux --x-manifest-root=.
 ./build.sh linux
 ```
 
 Para comprobar que OpenBLAS y el backend BLAS de ggml se instalaron:
 
 ```sh
-./vcpkg/vcpkg list | grep -Ei '^(openblas|blas|cblas|ggml)'
+./vcpkg/vcpkg list --x-install-root=vcpkg_installed | grep -Ei '^(openblas|blas|cblas|ggml)'
 find vcpkg_installed/x64-linux -iname '*openblas*' -o -iname '*ggml-blas*'
 ```
 
-Si el directorio de build ya existía con una configuración anterior, hay que
-reconfigurarlo. `./build.sh linux` lo borra por defecto antes de configurar;
-también se puede regenerar manualmente:
-
-```sh
-./build.sh clean linux
-./build.sh linux
-```
+Para regenerar el directorio de compilación tras cambiar de toolchain,
+ejecuta `./build.sh linux --clean`. Los paquetes de vcpkg se conservan.
 
 La activación se confirma buscando `GGML_USE_OPENBLAS` en
 `build/linux/compile_commands.json` y ejecutando:
@@ -146,7 +138,7 @@ La activación se confirma buscando `GGML_USE_VULKAN` en
 CUDA sigue siendo una feature opcional; no debe añadirse al manifiesto salvo
 que el equipo disponga del SDK, driver y toolchain necesarios. Si se habilita,
 se añade la feature `cuda` a `whisper-cpp` y se vuelve a ejecutar
-`vcpkg install` en manifest mode.
+`./build.sh linux` para que CMake vuelva a instalar el manifiesto.
 
 CUDA requiere normalmente un CUDA Toolkit compatible con el compilador y no
 debe imponerse como dependencia obligatoria en equipos que no lo tengan. Una

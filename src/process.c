@@ -13,22 +13,46 @@
 #include "transcribe.h"
 
 /* dependencias (GLib) */
+#include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <string.h>
 
+/* Publica el documento completo con creación exclusiva. No se reserva un
+ * archivo vacío durante la inferencia ni se sobrescribe una salida previa. */
 static gchar *
-build_transcript_path (const char *output_dir, const char *input, const char *ext)
+publish_transcript (const char *staged, const char *output_dir, const char *input,
+                    const char *ext, GError **error)
 {
     gchar *base = g_path_get_basename (input);
-
     char *dot = strrchr (base, '.');
     if (dot != NULL)
         *dot = '\0';
 
-    gchar *name = g_strdup_printf ("%s_transcripcion.%s", base, ext);
-    gchar *out  = g_build_filename (output_dir, name, NULL);
+    GFile *source = g_file_new_for_path (staged);
+    gchar *out = NULL;
+    for (guint i = 1; ; i++) {
+        gchar *name = i == 1
+            ? g_strdup_printf ("%s_transcripcion.%s", base, ext)
+            : g_strdup_printf ("%s_transcripcion_%u.%s", base, i, ext);
+        out = g_build_filename (output_dir, name, NULL);
+        g_free (name);
 
-    g_free (name);
+        GFile *dest = g_file_new_for_path (out);
+        GError *err = NULL;
+        gboolean ok = g_file_copy (source, dest, G_FILE_COPY_NONE,
+                                   NULL, NULL, NULL, &err);
+        g_object_unref (dest);
+        if (ok)
+            break;
+        g_clear_pointer (&out, g_free);
+        if (!g_error_matches (err, G_IO_ERROR, G_IO_ERROR_EXISTS) || i == G_MAXUINT) {
+            g_propagate_error (error, err);
+            break;
+        }
+        g_error_free (err);
+    }
+
+    g_object_unref (source);
     g_free (base);
     return out;
 }
@@ -61,8 +85,7 @@ process_run_batch (const char *const *files, int n_files,
                    ProcessProgressCb progress,
                    void (*report) (const ProcessReport *report,
                                    gpointer user_data),
-                   gpointer user_data,
-                   const gint *cancel_flag)
+                   gpointer user_data)
 {
     g_return_val_if_fail (files != NULL, 0);
     g_return_val_if_fail (output_dir != NULL && *output_dir != '\0', 0);
@@ -70,11 +93,24 @@ process_run_batch (const char *const *files, int n_files,
 
     /* Carpeta temporal para los WAV intermedios (se borra al terminar). */
     gboolean have_temp = cleanup_begin ();
-    const char *wav_dir = have_temp ? cleanup_get_wav_dir () : output_dir;
+    const char *wav_dir = cleanup_get_wav_dir ();
 
     /* Asegurar que la carpeta de salida existe (los WAV intermedios ya no
      * la crean al ir a la carpeta temporal). */
-    g_mkdir_with_parents (output_dir, 0755);
+    if (!have_temp || g_mkdir_with_parents (output_dir, 0755) != 0) {
+        if (report != NULL && n_files > 0) {
+            ProcessReport rep = {
+                .done = 1, .total = n_files, .file = (char *) files[0],
+                .success = FALSE,
+                .message = g_strdup_printf ("No se pudo crear la carpeta %s",
+                                            have_temp ? output_dir : g_get_tmp_dir ()),
+            };
+            report (&rep, user_data);
+            g_free (rep.message);
+        }
+        cleanup_finish ();
+        return 0;
+    }
 
     if (progress != NULL)
         progress (0, n_files, 0, (n_files > 0) ? files[0] : NULL, "modelo", user_data);
@@ -108,11 +144,6 @@ process_run_batch (const char *const *files, int n_files,
     int ok_count = 0;
 
     for (int i = 0; i < n_files; i++) {
-        /* cancelación (e03s02): se comprueba ANTES de cada archivo; el
-         * archivo en curso termina, el resto se omite. */
-        if (cancel_flag != NULL && g_atomic_int_get (cancel_flag))
-            break;
-
         const char *input = files[i];
         if (input == NULL || *input == '\0')
             continue;
@@ -149,15 +180,19 @@ process_run_batch (const char *const *files, int n_files,
         }
 
         /* 2) whisper -> transcripción en el formato elegido */
-        gchar *out_path = build_transcript_path (output_dir, input, writer->extension);
+        const char *staged = cleanup_get_document_path ();
+        gchar *out_path = NULL;
         gchar *source_name = g_path_get_basename (input);
 
         WhisperProgress wp = { progress, user_data, i, n_files, input };
         GError *terr = NULL;
         if (transcribe_session_run (session, wav, language, writer,
-                                    source_name, out_path,
+                                    source_name, staged,
                                     (progress != NULL) ? on_whisper_progress : NULL, &wp,
-                                    &terr)) {
+                                    &terr))
+            out_path = publish_transcript (staged, output_dir, input, writer->extension, &terr);
+        g_remove (staged);
+        if (out_path != NULL) {
             rep.success = TRUE;
             rep.message = g_strdup_printf ("transcrito: %s", out_path);
             ok_count++;

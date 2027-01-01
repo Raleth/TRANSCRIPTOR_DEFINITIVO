@@ -10,11 +10,14 @@ G_BEGIN_DECLS
  * Este módulo no depende de GTK ni del pipeline de transcripción.
  */
 
-/* TRUE solo para URLs HTTP/HTTPS no vacías. */
+/* Comprueba que la URL tenga esquema HTTP o HTTPS y servidor. */
 gboolean download_url_is_valid (const char *url);
 
 /* Directorio de videos por defecto o configurado por el llamador. */
 gchar *download_default_dir (void);
+
+/* Ruta del ejecutable gestionado, sin iniciar descargas. */
+gchar *download_managed_tool_path (void);
 
 /* Asegura el ejecutable gestionado y devuelve una ruta recién asignada. */
 gchar *download_ensure_ytdlp (GError **error);

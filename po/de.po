@@ -63,6 +63,22 @@ msgstr "Bereit."
 msgid "Seleccionar carpeta de entrada"
 msgstr "Eingabeordner auswählen"
 
+#: src/gui.c
+msgid "Transcribir carpeta"
+msgstr "Ordner transkribieren"
+
+#: src/gui.c
+msgid "Selecciona una carpeta local."
+msgstr "Wähle einen lokalen Ordner aus."
+
+#: src/gui.c
+msgid "No se encontró el modelo de transcripción."
+msgstr "Transkriptionsmodell nicht gefunden."
+
+#: src/gui.c
+msgid "La carpeta no contiene archivos de audio o vídeo compatibles."
+msgstr "Dieser Ordner enthält keine unterstützten Audio- oder Videodateien."
+
 #: src/gui.c src/models.c
 msgid "Agregar archivos de audio/video"
 msgstr "Audio-/Videodateien hinzufügen"
@@ -281,8 +297,8 @@ msgid "Entrada:"
 msgstr "Eingabe:"
 
 #: src/gui.c src/models.c
-msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
-msgstr "Keine Dateien. Ordner wählen oder Dateien hinzufügen."
+msgid "Sin archivos ni URL pendientes de procesamiento manual."
+msgstr "Keine Dateien oder URLs zur manuellen Verarbeitung vorgemerkt."
 
 #: src/gui.c src/models.c
 msgid "Salida:"

@@ -2,7 +2,7 @@
 
 Transcribe audio y video a texto usando **GTK 4**, **whisper.cpp** y **ffmpeg**.
 
-> ⚠️ **Proyecto en desarrollo / incompleto.** Verificado en **Linux**. **Windows aún no está probado** — falta revisar sus funcionalidades.
+> Compilaciones nativas para Linux y Windows x64. Consulta el [informe de migración y pruebas](docs/MIGRACION_MULTIPLATAFORMA.md) y el [inventario de funciones](docs/INVENTARIO_FUNCIONES.md).
 
 ## Características
 
@@ -16,41 +16,24 @@ Transcribe audio y video a texto usando **GTK 4**, **whisper.cpp** y **ffmpeg**.
 - Selección de backend: CPU normal, CPU + OpenBLAS, NVIDIA CUDA, Vulkan o automático.
 - Los backends no compilados, sin driver o incompatibles con el hardware se desactivan automáticamente.
 
-## Requisitos
-
-- CMake ≥ 3.25, Ninja y un compilador C17/C++17.
-- **vcpkg** clonado en `./vcpkg` (GTK 4, ffmpeg, whisper.cpp, llama.cpp y libzip se compilan desde ahí).
-- Linux: GCC/Clang + `pkg-config`.
-- Windows: Visual Studio Build Tools (MSVC) — *sin probar*.
-
 ## Compilación
 
-Un solo comando compila y prueba. La build se crea siempre dentro de `build/`
-(`build/linux` o `build/windows`):
+Linux x64 usa Bash y CMake. Windows x64 usa MSVC y los presets nativos de CMake.
+La [guía de compilación](docs/COMPILACION.md) explica los paquetes del sistema, los
+comandos para Windows, la instalación local y la solución de errores.
+
+Ejecuta estos comandos desde la raíz del proyecto después de instalar los requisitos.
 
 ```sh
 git clone https://github.com/microsoft/vcpkg.git vcpkg
-./build.sh linux        # configura, compila y ejecuta los tests
+git -C vcpkg checkout --detach ea1a7396b05637a53bf23c078647ecc0edee4b80
+./build.sh linux
 ./build/linux/transcriptor
 ```
 
-Para la versión Windows (desde Windows):
-
-```bat
-build.sh windows
-build\windows\transcriptor.exe
-```
-
-Por defecto cada ejecución **borra la build anterior** (`build/<target>`) antes
-de configurar, para que no queden artefactos mezclados; las dependencias ya
-compiladas en `vcpkg_installed/` se conservan. Opciones: `--no-clean` (build
-incremental), `--no-test` (omitir ctest) y `./build.sh clean <target>` (solo
-borrar). Los tests de `qa/tests/` se compilan siempre y se ejecutan al final.
-
-> La primera ejecución compila todas las dependencias (GTK4, ffmpeg,
-> whisper.cpp, libzip) desde vcpkg — puede tardar bastante.
-
-> ⚠️ **Windows no está probado a fondo.** La auto-descarga de modelos, las rutas de datos y la GUI están pendientes de revisar. Espera fallos.
+La primera configuración inicializa vcpkg e instala las dependencias del manifiesto.
+Usa `./build.sh linux --debug` para Debug, `./build.sh linux --clean` para
+recrear Release y `./build.sh help` para ver las demás opciones.
 
 ## Uso
 
@@ -59,8 +42,17 @@ borrar). Los tests de `qa/tests/` se compilan siempre y se ejecutan al final.
 | `./transcriptor` | Abre la GUI GTK |
 | `./transcriptor /ruta/carpeta` | Transcribe todos los audio/video de la carpeta |
 | `./transcriptor a.mp4 b.mkv` | Transcribe los archivos indicados |
+| `./transcriptor --auto a.mp4` | En Linux envía las rutas a la ventana activa si existe. En los demás casos procesa el lote en consola |
 | `./transcriptor --url URL` | Descarga un video público con yt-dlp y lo transcribe |
 | `./transcriptor --url URL --download-dir DIR` | Igual, conservando el video en DIR |
+
+La ventana requiere una sesión gráfica. Los modos de consola admiten ejecución sin escritorio. Si ya existe `nombre_transcripcion.txt`, la siguiente salida se guarda como `nombre_transcripcion_2.txt`. El mismo criterio se aplica a los demás formatos.
+
+En la ventana, pulsa **Carpeta…** y confirma con **Transcribir carpeta**.
+Se procesan de inmediato los audios y vídeos compatibles del primer nivel,
+sin entrar en subcarpetas. Una salida relativa se resuelve dentro de la
+carpeta elegida. Los archivos individuales y las URL siguen en la cola
+manual hasta pulsar **Procesar**.
 
 En la GUI hay un campo de URL para encolar videos públicos y, en
 Preferencias, una carpeta de videos persistente (por defecto
@@ -71,10 +63,10 @@ archivos, y se pueden quitar una por una.
 El flujo es de **un clic**: al pulsar Procesar se descargan las URLs en
 cola y, al terminar cada una, se transcribe — junto con los archivos
 locales de la lista.
-El ejecutable standalone de `yt-dlp` (Linux x86_64)
-se gestiona automáticamente en `~/.local/share/anatrans/tools/yt-dlp` y se
-verifica con SHA-256 antes de instalarse. Solo contenido público; sin
-cookies ni autenticación. La compatibilidad con Windows es una fase futura.
+Ana-Trans instala y verifica con SHA-256 el ejecutable de yt-dlp para contenido público.
+En Linux se guarda en `$HOME/.local/share/anatrans/tools/yt-dlp` y en Windows
+en `%LOCALAPPDATA%\anatrans\tools\yt-dlp.exe`. El programa usa WinHTTP en
+Windows y curl, wget o wget2 en Linux. El acceso a vídeos es anónimo.
 
 El progreso de `yt-dlp` (porcentaje, velocidad, ETA y errores) se muestra
 **en vivo en la consola** desde donde se lance Ana-Trans, tanto en CLI como
@@ -92,6 +84,8 @@ Variables de entorno:
 | `FFMPEG_BIN` | Ejecutable de ffmpeg | compilado por vcpkg / `PATH` |
 | `TRANSCRIBE_BACKEND` | `auto`, `cpu`, `openblas`, `cuda` o `vulkan` | `auto` |
 | `ANATRANS_DOWNLOAD_DIR` | Carpeta para videos descargados | `~/Videos/Ana-Trans` |
+| `ANATRANS_DATA_DIR` | Carpeta de modelos y herramientas | directorio de datos de GLib + anatrans |
+| `ANATRANS_CONFIG_DIR` | Carpeta de config.ini | directorio de configuración de GLib + anatrans |
 | `ANATRANS_YTDLP_BIN` | Ruta alternativa al ejecutable yt-dlp | gestionado por la app |
 
 Diagnóstico de backends:
@@ -115,7 +109,7 @@ En modo sencillo los modelos se descargan bajo demanda en `~/.local/share/anatra
 | Equilibrado | `medium` | ~1,5 GB | Equilibrio entre calidad y velocidad |
 | Rápido | `small` | ~0,5 GB | El más veloz y ligero, algo menos preciso |
 
-Descarga manual (cualquier modelo de whisper.cpp):
+La CLI descarga el modelo seleccionado cuando falta. La GUI prepara los tres modelos del modo sencillo al iniciar. En Linux también puedes utilizar el script manual para otros modelos de whisper.cpp.
 
 ```sh
 ./scripts/download-ggml-model.sh small
@@ -132,8 +126,8 @@ src/                   Fuentes: GUI, CLI, pipeline y formatos de salida
 ## Estado y limitaciones
 
 - Proyecto en desarrollo / **incompleto**.
-- **Linux es la plataforma de referencia**; las funcionalidades en Windows están **pendientes de revisión**.
-- El GTK compilado por vcpkg solo soporta el backend X11, por lo que se fuerza `GDK_BACKEND=x11` al iniciar.
+- La revisión visual de la interfaz queda pendiente.
+- En Linux, la ventana GTK de vcpkg usa X11 o XWayland. La preparación gráfica establece `GDK_BACKEND=x11` solo cuando se solicita la ventana.
 
 ## Licencia
 

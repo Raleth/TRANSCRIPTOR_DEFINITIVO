@@ -9,8 +9,6 @@
 
 /* dependencias (GLib y libc) */
 #include <glib/gstdio.h>
-#include <errno.h>
-#include <stdio.h>
 #include <string.h>
 
 /* Funciones de registro de cada formato (definidas en cada fmt_*.c). */
@@ -101,14 +99,5 @@ formats_from_string (const char *id)
 gboolean
 formats_write_text_file (const char *path, const char *contents, GError **error)
 {
-    FILE *f = fopen (path, "w");
-    if (f == NULL) {
-        g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (errno),
-                     "No se pudo escribir %s", path);
-        return FALSE;
-    }
-    if (contents != NULL)
-        fputs (contents, f);
-    fclose (f);
-    return TRUE;
+    return g_file_set_contents (path, contents != NULL ? contents : "", -1, error);
 }

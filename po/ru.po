@@ -63,6 +63,22 @@ msgstr "Готово."
 msgid "Seleccionar carpeta de entrada"
 msgstr "Выбрать входную папку"
 
+#: src/gui.c
+msgid "Transcribir carpeta"
+msgstr "Расшифровать папку"
+
+#: src/gui.c
+msgid "Selecciona una carpeta local."
+msgstr "Выберите локальную папку."
+
+#: src/gui.c
+msgid "No se encontró el modelo de transcripción."
+msgstr "Модель распознавания не найдена."
+
+#: src/gui.c
+msgid "La carpeta no contiene archivos de audio o vídeo compatibles."
+msgstr "В папке нет поддерживаемых аудио- или видеофайлов."
+
 #: src/gui.c src/models.c
 msgid "Agregar archivos de audio/video"
 msgstr "Добавить аудио/видео файлы"
@@ -281,8 +297,8 @@ msgid "Entrada:"
 msgstr "Вход:"
 
 #: src/gui.c src/models.c
-msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
-msgstr "Нет файлов. Выберите папку или добавьте файлы."
+msgid "Sin archivos ni URL pendientes de procesamiento manual."
+msgstr "Нет файлов или ссылок для ручного запуска обработки."
 
 #: src/gui.c src/models.c
 msgid "Salida:"

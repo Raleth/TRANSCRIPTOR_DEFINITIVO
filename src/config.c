@@ -9,6 +9,7 @@
 
 /* módulos del proyecto */
 #include "models.h"
+#include "resource_path.h"
 
 /* dependencias (GLib) */
 #include <glib/gstdio.h>
@@ -31,6 +32,19 @@ static GKeyFile *keyfile = NULL;
 static gchar *config_file = NULL;
 static gboolean loaded = FALSE;
 
+const char *
+config_get_data_dir (void)
+{
+    static gchar *dir = NULL;
+    if (dir == NULL) {
+        const char *root = g_getenv ("ANATRANS_DATA_DIR");
+        dir = (root != NULL && *root != '\0')
+              ? g_strdup (root)
+              : g_build_filename (g_get_user_data_dir (), "anatrans", NULL);
+    }
+    return dir;
+}
+
 static void
 config_ensure (void)
 {
@@ -38,8 +52,10 @@ config_ensure (void)
         return;
     loaded = TRUE;
 
-    config_file = g_build_filename (g_get_user_config_dir (), "anatrans",
-                                    CONFIG_FILE_NAME, NULL);
+    const char *root = g_getenv ("ANATRANS_CONFIG_DIR");
+    config_file = (root != NULL && *root != '\0')
+                  ? g_build_filename (root, CONFIG_FILE_NAME, NULL)
+                  : g_build_filename (g_get_user_config_dir (), "anatrans", CONFIG_FILE_NAME, NULL);
 
     keyfile = g_key_file_new ();
     GError *err = NULL;
@@ -147,7 +163,15 @@ config_get_ffmpeg_bin (void)
 #ifdef VCPKG_FFMPEG_TOOLS_DIR
     static gchar *vcpkg_bin = NULL;
     if (vcpkg_bin == NULL) {
-        gchar *candidate = g_build_filename (VCPKG_FFMPEG_TOOLS_DIR, "ffmpeg", NULL);
+        gchar *candidate = NULL;
+        /* Solo los paquetes que distribuyen FFmpeg declaran este recurso. */
+        if (*ANA_FFMPEG_RESOURCE != '\0') {
+            candidate = resource_path (ANA_FFMPEG_RESOURCE);
+            if (candidate != NULL && !g_file_test (candidate, G_FILE_TEST_IS_EXECUTABLE))
+                g_clear_pointer (&candidate, g_free);
+        }
+        if (candidate == NULL)
+            candidate = g_build_filename (VCPKG_FFMPEG_TOOLS_DIR, FFMPEG_TOOL_NAME, NULL);
         if (g_file_test (candidate, G_FILE_TEST_IS_EXECUTABLE))
             vcpkg_bin = candidate;
         else

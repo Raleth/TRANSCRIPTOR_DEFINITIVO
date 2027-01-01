@@ -63,6 +63,22 @@ msgstr "準備完了。"
 msgid "Seleccionar carpeta de entrada"
 msgstr "入力フォルダを選択"
 
+#: src/gui.c
+msgid "Transcribir carpeta"
+msgstr "フォルダーを文字起こし"
+
+#: src/gui.c
+msgid "Selecciona una carpeta local."
+msgstr "ローカルフォルダーを選択してください。"
+
+#: src/gui.c
+msgid "No se encontró el modelo de transcripción."
+msgstr "文字起こしモデルが見つかりません。"
+
+#: src/gui.c
+msgid "La carpeta no contiene archivos de audio o vídeo compatibles."
+msgstr "このフォルダーに対応する音声・動画ファイルはありません。"
+
 #: src/gui.c src/models.c
 msgid "Agregar archivos de audio/video"
 msgstr "音声/動画ファイルを追加"
@@ -281,8 +297,8 @@ msgid "Entrada:"
 msgstr "入力："
 
 #: src/gui.c src/models.c
-msgid "Sin archivos. Selecciona una carpeta o agrega archivos."
-msgstr "ファイルがありません。フォルダを選択するかファイルを追加してください。"
+msgid "Sin archivos ni URL pendientes de procesamiento manual."
+msgstr "手動処理を待っているファイルや URL はありません。"
 
 #: src/gui.c src/models.c
 msgid "Salida:"

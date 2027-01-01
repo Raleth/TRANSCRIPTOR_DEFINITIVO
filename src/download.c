@@ -2,64 +2,37 @@
  * download.c — gestión de yt-dlp standalone y descarga de videos públicos.
  *
  * [PROYECTO]    Ana-Trans: resuelve URL -> ruta local para el pipeline.
- * [DEPENDENCIA] yt-dlp standalone oficial, GLib, curl o wget.
+ * [DEPENDENCIA] yt-dlp standalone oficial, GLib y transfer.c.
  * ========================================================================== */
 
 #include "download.h"
 
 #include "config.h"
+#include "launch.h"
+#include "models.h"
+#include "transfer.h"
 
 #include <errno.h>
 #include <glib/gstdio.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
-#define YTDLP_ASSET "yt-dlp_linux"
+/* CMake define YTDLP_ASSET, YTDLP_TOOL_NAME y ANA_TOOL_MODE. */
 /* URLs por defecto del canal estable; pueden sobreescribirse con
  * ANATRANS_YTDLP_URL y ANATRANS_YTDLP_SUMS_URL (útil en pruebas con file://). */
-#define YTDLP_DOWNLOAD_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+#define YTDLP_DOWNLOAD_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/" YTDLP_ASSET
 #define YTDLP_SUMS_URL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
-#define YTDLP_TOOL_NAME "yt-dlp"
 
 /* Modelo VAD (Silero) para separar voz de silencios: evita que whisper
  * alucine o se pierda en pausas largas. Solo 885 KB. */
 #define VAD_MODEL_NAME "silero-v5.1.2-ggml.bin"
 #define VAD_MODEL_URL "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin"
+#define VAD_MODEL_SIZE 885098
 #define VAD_MODEL_SHA256 "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf"
 
 /* Indicadores por consola: la salida de yt-dlp (progreso, velocidad, ETA y
  * errores) se hereda del proceso, así que se ve en vivo tanto en CLI como
  * cuando la GUI se lanza desde una terminal. */
-
-static gchar *
-run_capture (const char *const *argv, int *status, GError **error)
-{
-    gchar *stdout_buf = NULL;
-    gchar *stderr_buf = NULL;
-    gboolean ok = g_spawn_sync (NULL, (gchar **) argv, NULL,
-                                G_SPAWN_SEARCH_PATH,
-                                NULL, NULL, &stdout_buf, &stderr_buf,
-                                status, error);
-    if (!ok) {
-        g_free (stdout_buf);
-        g_free (stderr_buf);
-        return NULL;
-    }
-    if (*status != 0) {
-        gchar *detail = stderr_buf != NULL ? g_strstrip (stderr_buf) : NULL;
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                     "Falló %s%s%s", argv[0],
-                     detail != NULL && *detail != '\0' ? ": " : "",
-                     detail != NULL ? detail : "");
-        g_free (stdout_buf);
-        g_free (stderr_buf);
-        return NULL;
-    }
-    g_free (stderr_buf);
-    return stdout_buf;
-}
 
 static gchar *
 run_downloader (const char *const *argv, GError **error)
@@ -69,10 +42,7 @@ run_downloader (const char *const *argv, GError **error)
 
     /* stderr NO se captura (NULL = heredar): el progreso de yt-dlp
      * aparece en vivo en la consola del usuario. */
-    gboolean ok = g_spawn_sync (NULL, (gchar **) argv, NULL,
-                                G_SPAWN_SEARCH_PATH,
-                                NULL, NULL, &stdout_buf, NULL,
-                                &exit_status, error);
+    gboolean ok = launch_tool (argv, TRUE, &stdout_buf, &exit_status, error);
     if (!ok) {
         g_free (stdout_buf);
         return NULL;
@@ -105,10 +75,10 @@ run_downloader (const char *const *argv, GError **error)
     return path;
 }
 
-static gchar *
-managed_tool_path (void)
+gchar *
+download_managed_tool_path (void)
 {
-    return g_build_filename (g_get_user_data_dir (), "anatrans", "tools",
+    return g_build_filename (config_get_data_dir (), "tools",
                              YTDLP_TOOL_NAME, NULL);
 }
 
@@ -120,28 +90,6 @@ env_or (const char *name, const char *fallback)
 }
 
 static gboolean
-run_success (const char *const *argv, GError **error)
-{
-    gchar *output = NULL;
-    int status = 0;
-    output = run_capture (argv, &status, error);
-    g_free (output);
-    return output != NULL || status == 0;
-}
-
-static gboolean
-fetch_file (const char *url, const char *target, GError **error)
-{
-    const char *curl_argv[] = { "curl", "-fsSL", "-o", target, "--", url, NULL };
-    if (run_success (curl_argv, error))
-        return TRUE;
-
-    g_clear_error (error);
-    const char *wget_argv[] = { "wget", "-q", "-O", target, "--", url, NULL };
-    return run_success (wget_argv, error);
-}
-
-static gboolean
 verify_sha256 (const char *path, const char *sums_path, const char *asset,
                GError **error)
 {
@@ -150,16 +98,18 @@ verify_sha256 (const char *path, const char *sums_path, const char *asset,
     if (!g_file_get_contents (sums_path, &sums, &length, error))
         return FALSE;
 
-    const char *base = asset;
     gchar **lines = g_strsplit (sums, "\n", -1);
     gchar *expected = NULL;
     for (guint i = 0; lines[i] != NULL; i++) {
         gchar *line = g_strstrip (lines[i]);
-        if (!g_str_has_suffix (line, base))
-            continue;
         gsize hash_len = strcspn (line, " \t");
-        if (hash_len > 0)
-            expected = g_strndup (line, hash_len);
+        const char *name = line + hash_len;
+        name += strspn (name, " \t");
+        if (*name == '*')
+            name++;
+        if (hash_len != 64 || strcmp (name, asset) != 0)
+            continue;
+        expected = g_strndup (line, hash_len);
         break;
     }
     g_strfreev (lines);
@@ -167,24 +117,11 @@ verify_sha256 (const char *path, const char *sums_path, const char *asset,
 
     if (expected == NULL) {
         g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
-                     "SHA2-256SUMS no contiene %s", base);
+                     "SHA2-256SUMS no contiene %s", asset);
         return FALSE;
     }
 
-    const char *argv[] = { "sha256sum", path, NULL };
-    int status = 0;
-    gchar *actual_line = run_capture (argv, &status, error);
-    if (actual_line == NULL) {
-        g_free (expected);
-        return FALSE;
-    }
-    gchar *actual = g_strndup (actual_line, strcspn (actual_line, " \t\n"));
-    gboolean ok = g_ascii_strcasecmp (expected, actual) == 0;
-    if (!ok)
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
-                     "Checksum SHA-256 inválido para %s", base);
-    g_free (actual_line);
-    g_free (actual);
+    gboolean ok = transfer_verify (path, expected, error);
     g_free (expected);
     return ok;
 }
@@ -192,9 +129,15 @@ verify_sha256 (const char *path, const char *sums_path, const char *asset,
 gboolean
 download_url_is_valid (const char *url)
 {
-    return url != NULL &&
-           (g_str_has_prefix (url, "http://") ||
-            g_str_has_prefix (url, "https://"));
+    if (url == NULL || (!g_str_has_prefix (url, "http://") && !g_str_has_prefix (url, "https://")))
+        return FALSE;
+    GUri *uri = g_uri_parse (url, G_URI_FLAGS_ENCODED, NULL);
+    if (uri == NULL)
+        return FALSE;
+    const char *host = g_uri_get_host (uri);
+    gboolean valid = host != NULL && *host != '\0';
+    g_uri_unref (uri);
+    return valid;
 }
 
 gchar *
@@ -211,8 +154,9 @@ download_ensure_ytdlp (GError **error)
     if (override != NULL && *override != '\0')
         return g_strdup (override);
 
-    gchar *tool = managed_tool_path ();
-    if (g_file_test (tool, G_FILE_TEST_IS_EXECUTABLE))
+    gchar *tool = download_managed_tool_path ();
+    if (g_file_test (tool, G_FILE_TEST_IS_REGULAR) &&
+        g_file_test (tool, G_FILE_TEST_IS_EXECUTABLE))
         return tool;
 
     gchar *dir = g_path_get_dirname (tool);
@@ -224,103 +168,61 @@ download_ensure_ytdlp (GError **error)
         return NULL;
     }
 
-    gchar *tmp = g_strdup_printf ("%s.part", tool);
-    gchar *sums = g_strdup_printf ("%s.sums", tmp);
+    gchar *tmp = transfer_temporary (tool, error);
+    if (tmp == NULL) {
+        g_free (dir);
+        g_free (tool);
+        return NULL;
+    }
+    gchar *sums = g_strconcat (tmp, ".sums", NULL);
     g_print ("[anatrans] yt-dlp no está instalado; descargando ejecutable standalone…\n");
-    if (!fetch_file (env_or ("ANATRANS_YTDLP_URL", YTDLP_DOWNLOAD_URL), tmp, error) ||
-        !fetch_file (env_or ("ANATRANS_YTDLP_SUMS_URL", YTDLP_SUMS_URL), sums, error) ||
-        !verify_sha256 (tmp, sums, YTDLP_ASSET, error)) {
-        g_remove (tmp);
-        g_remove (sums);
-        g_free (tmp);
-        g_free (sums);
-        g_free (dir);
-        g_free (tool);
-        return NULL;
+    gboolean ok = transfer_fetch (env_or ("ANATRANS_YTDLP_URL", YTDLP_DOWNLOAD_URL), tmp, error) &&
+                  transfer_fetch (env_or ("ANATRANS_YTDLP_SUMS_URL", YTDLP_SUMS_URL), sums, error) &&
+                  verify_sha256 (tmp, sums, YTDLP_ASSET, error);
+    if (ok && g_chmod (tmp, ANA_TOOL_MODE) != 0) {
+        g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (errno),
+                     "No se pudo preparar los permisos de yt-dlp: %s", g_strerror (errno));
+        ok = FALSE;
     }
-
-    if (chmod (tmp, 0755) != 0 || g_rename (tmp, tool) != 0) {
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                     "No se pudo instalar yt-dlp: %s", g_strerror (errno));
+    if (ok)
+        ok = transfer_install (tmp, tool, error);
+    if (!ok)
         g_remove (tmp);
-        g_remove (sums);
-        g_free (tmp);
-        g_free (sums);
-        g_free (dir);
-        g_free (tool);
-        return NULL;
-    }
     g_remove (sums);
     g_free (tmp);
     g_free (sums);
     g_free (dir);
-    g_print ("[anatrans] yt-dlp instalado correctamente: %s\n", tool);
-    return tool;
+    if (ok) {
+        g_print ("[anatrans] yt-dlp instalado correctamente: %s\n", tool);
+        return tool;
+    }
+    g_free (tool);
+    return NULL;
 }
 
 gchar *
 download_ensure_vad_model (GError **error)
 {
-    gchar *dir = g_build_filename (g_get_user_data_dir (), "anatrans",
-                                   "models", NULL);
-    gchar *model = g_build_filename (dir, VAD_MODEL_NAME, NULL);
-
-    if (g_file_test (model, G_FILE_TEST_IS_REGULAR)) {
-        g_free (dir);
+    gchar *model = g_build_filename (models_get_dir (), VAD_MODEL_NAME, NULL);
+    GStatBuf info;
+    if (g_file_test (model, G_FILE_TEST_IS_REGULAR) &&
+        g_stat (model, &info) == 0 && info.st_size == VAD_MODEL_SIZE)
         return model;
-    }
 
-    g_mkdir_with_parents (dir, 0755);
-    gchar *tmp = g_strdup_printf ("%s.part", model);
-    g_print ("[anatrans] descargando modelo VAD (Silero, %s) para manejar silencios…\n",
-             "885 KB");
-    if (!fetch_file (env_or ("ANATRANS_VAD_URL", VAD_MODEL_URL), tmp, error)) {
-        g_remove (tmp);
+    gchar *tmp = transfer_temporary (model, error);
+    if (tmp != NULL) {
+        g_print ("[anatrans] Descargando el modelo VAD (Silero)…\n");
+        gboolean ok = transfer_fetch (env_or ("ANATRANS_VAD_URL", VAD_MODEL_URL), tmp, error) &&
+                      transfer_verify (tmp, VAD_MODEL_SHA256, error) &&
+                      transfer_install (tmp, model, error);
+        if (!ok)
+            g_remove (tmp);
         g_free (tmp);
-        g_free (model);
-        g_free (dir);
-        return NULL;
+        if (ok)
+            return model;
     }
-
-    /* Verificación contra el SHA-256 fijado del modelo oficial. */
-    const char *argv[] = { "sha256sum", tmp, NULL };
-    int status = 0;
-    gchar *actual_line = run_capture (argv, &status, error);
-    if (actual_line == NULL) {
-        g_remove (tmp);
-        g_free (actual_line);
-        g_free (tmp);
-        g_free (model);
-        g_free (dir);
-        return NULL;
-    }
-    gchar *actual = g_strndup (actual_line, strcspn (actual_line, " \t\n"));
-    gboolean ok = g_ascii_strcasecmp (VAD_MODEL_SHA256, actual) == 0;
-    g_free (actual_line);
-    g_free (actual);
-    if (!ok) {
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_INVAL,
-                     "Checksum SHA-256 inválido para el modelo VAD");
-        g_remove (tmp);
-        g_free (tmp);
-        g_free (model);
-        g_free (dir);
-        return NULL;
-    }
-
-    if (g_rename (tmp, model) != 0) {
-        g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
-                     "No se pudo instalar el modelo VAD: %s", g_strerror (errno));
-        g_remove (tmp);
-        g_free (tmp);
-        g_free (model);
-        g_free (dir);
-        return NULL;
-    }
-    g_free (tmp);
-    g_free (dir);
-    g_print ("[anatrans] modelo VAD instalado: %s\n", model);
-    return model;
+    g_free (model);
+    return NULL;
 }
 
 gchar *
@@ -346,11 +248,18 @@ download_video (const char *url, const char *output_dir, GError **error)
     if (tool == NULL)
         return NULL;
 
-    gchar *template = g_build_filename (output_dir,
+    /* yt-dlp interpreta los porcentajes como campos de la plantilla. */
+    gchar **parts = g_strsplit (output_dir, "%", -1);
+    gchar *escaped_dir = g_strjoinv ("%%", parts);
+    g_strfreev (parts);
+    gchar *template = g_build_filename (escaped_dir,
                                          "%(title).180B [%(id)s].%(ext)s", NULL);
+    const char *ffmpeg = config_get_ffmpeg_bin ();
+    gchar *ffmpeg_path = g_find_program_in_path (ffmpeg);
     const char *argv[] = {
-        tool, "--no-playlist", "--no-overwrites", "--newline",
-        "--progress",
+        tool, "--ignore-config", "--no-playlist", "--no-overwrites", "--newline",
+        "--progress", "--encoding", "utf-8",
+        "--ffmpeg-location", ffmpeg_path != NULL ? ffmpeg_path : ffmpeg,
         "--print", "after_move:filepath",
         "-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
         "--merge-output-format", "mp4", "-o", template, "--", url, NULL,
@@ -363,6 +272,8 @@ download_video (const char *url, const char *output_dir, GError **error)
         g_free (path);
         path = NULL;
     }
+    g_free (ffmpeg_path);
+    g_free (escaped_dir);
     g_free (template);
     g_free (tool);
     return path;

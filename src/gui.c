@@ -18,8 +18,6 @@
 #include "models.h"
 #include "transcribe.h"
 #include "backend.h"
-#include "tray.h"
-#include "notify.h"
 
 /* dependencias (GLib / libc) */
 #include <stdarg.h>
@@ -95,7 +93,6 @@ static void     add_row_for_path  (AppState *st, const char *path);
 static void     clear_rows        (AppState *st);
 static void     add_row_for_url   (AppState *st, const char *url);
 static void     remove_url_entry  (AppState *st, const char *url);
-static void     set_files         (AppState *st, GPtrArray *files);
 static GtkWidget *make_file_row   (AppState *st, const char *path);
 static void     update_easy_model_status (AppState *st);
 static void     start_missing_download   (AppState *st);
@@ -110,24 +107,11 @@ static void     on_pref_ui_lang_changed  (GObject *gobject, GParamSpec *pspec,
 static void     on_pref_mode_changed     (GObject *gobject, GParamSpec *pspec,
                                           gpointer user_data);
 static void     refresh_backend_controls (AppState *st);
-
-/* Estado del tray durante el lote (hilo principal; eventos del controller) */
-static gchar *tray_last_failed = NULL; /* último archivo con error */
-static guint tray_idle_timer = 0;      /* volver a idle tras el resultado */
-
-static gboolean
-tray_back_to_idle (gpointer user_data)
-{
-    (void) user_data;
-    tray_idle_timer = 0;
-    tray_set_state (TRAY_STATE_IDLE);
-    return G_SOURCE_REMOVE;
-}
 static void     on_backend_toggled       (GtkCheckButton *button,
                                           gpointer user_data);
 static void     schedule_config_save     (AppState *st);
 static void     update_ytdlp_status      (AppState *st);
-static gboolean start_processing         (AppState *st);
+static gboolean start_processing         (AppState *st, const char *folder);
 static guint    ui_lang_code_index      (AppState *st, const char *code,
                                           guint fallback);
 
@@ -435,7 +419,7 @@ update_file_count (AppState *st)
     g_free (msg);
 }
 
-/* Maneja el error de un diálogo de archivos; devuelve TRUE si fue cancelado. */
+/* Maneja el error de un diálogo de archivos; devuelve TRUE en cualquier error. */
 static gboolean
 handle_dialog_error (AppState *st, GError *err, const char *action)
 {
@@ -450,7 +434,7 @@ handle_dialog_error (AppState *st, GError *err, const char *action)
         log_line (st, "Error al %s: %s", action, err->message);
 
     g_error_free (err);
-    return cancelled;
+    return TRUE;
 }
 
 /* ---------------------------------------------------------------------------
@@ -631,24 +615,6 @@ clear_rows (AppState *st)
     gtk_widget_set_visible (st->list_placeholder, TRUE);
 }
 
-/* Toma posesión de `files` (GPtrArray con free func). */
-static void
-set_files (AppState *st, GPtrArray *files)
-{
-    if (st->files != NULL)
-        g_ptr_array_free (st->files, TRUE);
-    st->files = files;
-
-    clear_rows (st);
-    for (guint i = 0; i < st->files->len; i++)
-        add_row_for_path (st, g_ptr_array_index (st->files, i));
-    /* las URLs en cola conservan sus filas también */
-    for (guint i = 0; i < st->urls->len; i++)
-        add_row_for_url (st, g_ptr_array_index (st->urls, i));
-
-    update_file_count (st);
-}
-
 /* ---------------------------------------------------------------------------
  * Diálogos de archivos (GtkFileDialog, async)
  * ------------------------------------------------------------------------- */
@@ -665,7 +631,7 @@ list_contains_path (GPtrArray *list, const char *path)
 }
 
 /*
- * [PROYECTO] Punto de entrada común de archivos a la cola (diálogo, carpeta
+ * [PROYECTO] Punto de entrada de archivos a la cola manual (diálogo
  * o menú contextual). Filtra por formato y existencia, reporta los
  * rechazados sin abortar el lote y evita duplicados.
  */
@@ -706,26 +672,13 @@ on_input_folder_finish (GObject *source, GAsyncResult *res, gpointer user_data)
 
     gchar *path = g_file_get_path (folder);
     g_object_unref (folder);
-
-    gtk_editable_set_text (GTK_EDITABLE (st->entry_input), path);
-
-    /* carpeta de salida por defecto: <carpeta>/transcripciones */
-    gchar *out = g_build_filename (path, config_get_output_dir (), NULL);
-    gtk_editable_set_text (GTK_EDITABLE (st->entry_output), out);
-    g_free (out);
-
-    GError *scan_err = NULL;
-    GPtrArray *files = batch_scan_folder (path, &scan_err);
-    if (scan_err != NULL) {
-        log_line (st, "Error al escanear %s: %s", path, scan_err->message);
-        g_error_free (scan_err);
-        g_free (path);
+    if (path == NULL) {
+        update_status (st, t_ ("Selecciona una carpeta local."));
         return;
     }
 
-    set_files (st, files);
-    log_line (st, "Carpeta de entrada: %s (%u archivo(s) de audio/video).",
-              path, files->len);
+    if (start_processing (st, path))
+        gtk_editable_set_text (GTK_EDITABLE (st->entry_input), path);
     g_free (path);
 }
 
@@ -733,10 +686,16 @@ static void
 on_pick_input_folder (GtkButton *button, gpointer user_data)
 {
     AppState *st = user_data;
+    if (controller_is_running ()) {
+        update_status (st, t_ ("Ya hay un procesamiento en curso."));
+        return;
+    }
     GtkFileDialog *dlg = gtk_file_dialog_new ();
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar carpeta de entrada"));
+    gtk_file_dialog_set_accept_label (dlg, t_ ("Transcribir carpeta"));
     gtk_file_dialog_select_folder (dlg, GTK_WINDOW (st->window), NULL,
                                    on_input_folder_finish, st);
+    g_object_unref (dlg);
 }
 
 static void
@@ -775,6 +734,7 @@ on_pick_input_files (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Agregar archivos de audio/video"));
     gtk_file_dialog_open_multiple (dlg, GTK_WINDOW (st->window), NULL,
                                    on_input_files_finish, st);
+    g_object_unref (dlg);
 }
 
 static void
@@ -789,6 +749,8 @@ on_output_folder_finish (GObject *source, GAsyncResult *res, gpointer user_data)
 
     gchar *path = g_file_get_path (folder);
     g_object_unref (folder);
+    if (path == NULL)
+        return;
     gtk_editable_set_text (GTK_EDITABLE (st->entry_output), path);
     g_free (path);
 }
@@ -801,6 +763,7 @@ on_pick_output_folder (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar carpeta de salida"));
     gtk_file_dialog_select_folder (dlg, GTK_WINDOW (st->window), NULL,
                                    on_output_folder_finish, st);
+    g_object_unref (dlg);
 }
 
 static void
@@ -815,6 +778,8 @@ on_model_file_finish (GObject *source, GAsyncResult *res, gpointer user_data)
 
     gchar *path = g_file_get_path (file);
     g_object_unref (file);
+    if (path == NULL)
+        return;
     gtk_editable_set_text (GTK_EDITABLE (st->entry_model), path);
     g_free (path);
 }
@@ -827,20 +792,12 @@ on_pick_model_file (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar modelo de whisper (.bin)"));
     gtk_file_dialog_open (dlg, GTK_WINDOW (st->window), NULL,
                           on_model_file_finish, st);
+    g_object_unref (dlg);
 }
 
 /* ---------------------------------------------------------------------------
  * Eventos del motor (controller.h): la GUI solo pinta lo que recibe.
  * ------------------------------------------------------------------------- */
-
-/* Patrón común de progreso: texto en barra + barra + línea de estado. */
-static void
-update_progress (AppState *st, const char *text, double fraction)
-{
-    gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), text);
-    gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), fraction);
-    update_status (st, text);
-}
 
 static void
 on_controller_event (const ControllerEvent *ev, gpointer user_data)
@@ -853,27 +810,37 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                 gchar *txt = g_strdup_printf (t_ ("Descargando modelo %s (%d/%d)…"),
                                               (ev->file != NULL) ? ev->file : "?",
                                               ev->done + 1, ev->total);
-                update_progress (st, txt,
-                                 (ev->total > 0)
-                                     ? (double) ev->done / ev->total
-                                     : 0.0);
+                update_status (st, txt);
+                gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
+                gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
+                                               (ev->total > 0)
+                                                   ? (double) ev->done / ev->total
+                                                   : 0.0);
                 g_free (txt);
                 break;
             }
             if (g_strcmp0 (ev->phase, "descargado") == 0) {
+                if (!ev->success) {
+                    log_line (st, "%s: %s", ev->file, ev->message);
+                    update_status (st, t_ ("Error al descargar el modelo."));
+                    break;
+                }
                 gchar *txt = g_strdup_printf (t_ ("Modelo %s listo (%d/%d)."),
                                               (ev->file != NULL) ? ev->file : "?",
                                               ev->done, ev->total);
-                update_progress (st, txt,
-                                 (ev->total > 0)
-                                     ? (double) ev->done / ev->total
-                                     : 1.0);
+                update_status (st, txt);
+                gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
+                gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
+                                               (ev->total > 0)
+                                                   ? (double) ev->done / ev->total
+                                                   : 1.0);
                 g_free (txt);
                 break;
             }
-            int file_pct = CLAMP (ev->file_percent, 0, 100);
+            /* En "listo", done ya incluye el archivo actual. */
+            int current = ev->done + (g_strcmp0 (ev->phase, "listo") == 0 ? 0 : 1);
             double fraction = (ev->total > 0)
-                                  ? ((double) ev->done + (double) file_pct / 100.0)
+                                  ? ((double) (current - 1) + ev->file_percent / 100.0)
                                         / (double) ev->total
                                   : 0.0;
 
@@ -884,14 +851,15 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
                 int pct = (int) (fraction * 100.0 + 0.5);
                 gchar *fname = (ev->file != NULL) ? g_path_get_basename (ev->file) : NULL;
                 text = g_strdup_printf (t_ ("%d/%d · %d%% — %s (%s)"),
-                                        ev->done + 1, ev->total, pct,
+                                        current, ev->total, pct,
                                         (fname != NULL) ? fname : "?",
                                         phase_label (ev->phase));
-                tray_set_progress (ev->file, pct); /* icono y menú del tray */
                 g_free (fname);
             }
 
-            update_progress (st, text, fraction);
+            gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), fraction);
+            gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), text);
+            update_status (st, text);
             g_free (text);
             break;
         }
@@ -901,12 +869,14 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             gchar *txt = g_strdup_printf (
                 done_ok ? t_ ("Video %d/%d descargado: %s")
                         : t_ ("Descargando video %d/%d: %s"),
-                ev->done, ev->total,
+                ev->done + (done_ok ? 0 : 1), ev->total,
                 (ev->file != NULL) ? ev->file : "?");
-            update_progress (st, txt,
-                             (ev->total > 0)
-                                 ? (double) ev->done / ev->total
-                                 : 0.0);
+            update_status (st, txt);
+            gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), txt);
+            gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress),
+                                           (ev->total > 0)
+                                               ? (double) ev->done / ev->total
+                                               : 0.0);
             g_free (txt);
             break;
         }
@@ -922,11 +892,6 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             if (ev->message != NULL && ev->message[0] != 0)
                 log_line (st, "    %s", ev->message);
             g_free (msg);
-            /* recordar el último fallo para la notificación final del tray */
-            if (!ev->success && ev->file != NULL) {
-                g_free (tray_last_failed);
-                tray_last_failed = g_strdup (ev->file);
-            }
             break;
         }
 
@@ -941,25 +906,6 @@ on_controller_event (const ControllerEvent *ev, gpointer user_data)
             gtk_widget_set_sensitive (st->btn_process, TRUE);
             /* la instalación de yt-dlp puede haber ocurrido durante el trabajo */
             update_ytdlp_status (st);
-
-            /* Tray + notificación: el lote real terminó (no una etapa). */
-            if (ev->total > 0 && ev->ok_count == ev->total) {
-                tray_set_state (TRAY_STATE_DONE);
-                notify_send ("Ana Transcriptor",
-                             t_ ("Transcripción terminada"), TRUE);
-            } else {
-                tray_set_state (TRAY_STATE_ERROR);
-                gchar *body = (tray_last_failed != NULL)
-                    ? g_strdup_printf (
-                        t_ ("No se pudo completar la transcripción de %s"),
-                        tray_last_failed)
-                    : g_strdup (t_ ("No se pudo completar la transcripción"));
-                notify_send ("Ana Transcriptor", body, FALSE);
-                g_free (body);
-            }
-            if (tray_idle_timer != 0)
-                g_source_remove (tray_idle_timer);
-            tray_idle_timer = g_timeout_add_seconds (5, tray_back_to_idle, NULL);
             break;
         }
 
@@ -1029,20 +975,20 @@ on_close_request (GtkWidget *widget, gpointer user_data)
 static void
 on_process (GtkButton *button, gpointer user_data)
 {
-    start_processing (user_data);
+    start_processing (user_data, NULL);
 }
 
-/* Construye y lanza el trabajo completo (descargas + lote local).
- * Devuelve TRUE si el trabajo arrancó. */
+/* [PROYECTO] NULL procesa la cola manual. Una carpeta confirmada usa
+ * las mismas preferencias y eventos, pero forma un lote independiente. */
 static gboolean
-start_processing (AppState *st)
+start_processing (AppState *st, const char *folder)
 {
     if (controller_is_running ()) {
         update_status (st, t_ ("Ya hay un procesamiento en curso."));
         return FALSE;
     }
 
-    if (st->files->len == 0 && st->urls->len == 0) {
+    if (folder == NULL && st->files->len == 0 && st->urls->len == 0) {
         update_status (st, t_ ("No hay archivos ni URLs en la cola."));
         return FALSE;
     }
@@ -1056,8 +1002,11 @@ start_processing (AppState *st)
     /* Modelo según el modo activo. */
     gchar *model = NULL;
     gboolean easy_mode = g_ascii_strcasecmp (config_get_model_mode (), "easy") == 0;
+    const char *override = g_getenv ("WHISPER_MODEL");
 
-    if (easy_mode) {
+    if (override != NULL && *override != '\0') {
+        model = g_strdup (override);
+    } else if (easy_mode) {
         const char *id = config_get_easy_model ();
         const KnownModel *m = models_find (id);
         if (m == NULL || !models_is_downloaded (id)) {
@@ -1075,6 +1024,12 @@ start_processing (AppState *st)
             return FALSE;
         }
         model = g_strdup (text);
+    }
+
+    if (folder != NULL && !g_file_test (model, G_FILE_TEST_IS_REGULAR)) {
+        update_status (st, t_ ("No se encontró el modelo de transcripción."));
+        g_free (model);
+        return FALSE;
     }
 
     const char *lang = gtk_string_list_get_string (
@@ -1098,40 +1053,55 @@ start_processing (AppState *st)
         .backend_id = (char *) config_get_transcription_backend (),
     };
 
+    /* Una salida relativa pertenece a la carpeta elegida. No cambiar la
+     * ruta de salida que ya tenía la cola manual. */
+    gchar *folder_out = NULL;
+    if (folder != NULL) {
+        if (!g_path_is_absolute (out_dir)) {
+            folder_out = g_build_filename (folder, out_dir, NULL);
+            job.output_dir = folder_out;
+        }
+        GError *error = NULL;
+        int count = controller_start_folder (folder, &job, on_controller_event, st, &error);
+        if (count <= 0) {
+            const char *message = count == 0
+                ? t_ ("La carpeta no contiene archivos de audio o vídeo compatibles.")
+                : t_ ("No se pudo iniciar el procesamiento.");
+            update_status (st, message);
+            log_line (st, "%s: %s", folder, error != NULL ? error->message : message);
+            g_clear_error (&error);
+            g_free (folder_out);
+            g_free (model);
+            return FALSE;
+        }
+        log_line (st, "Carpeta de entrada: %s (%d archivo(s) de audio/video).",
+                  folder, count);
+    } else if (!controller_start (&job, on_controller_event, st)) {
+        update_status (st, t_ ("No se pudo iniciar el procesamiento."));
+        g_free (model);
+        return FALSE;
+    }
+
     gtk_widget_set_sensitive (st->btn_process, FALSE);
     gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (st->progress), 0.0);
     gtk_progress_bar_set_text (GTK_PROGRESS_BAR (st->progress), "");
 
     log_line (st, "--- Procesamiento (descarga + ffmpeg -> whisper) ---");
-    log_line (st, "Carpeta de salida: %s", out_dir);
+    log_line (st, "Carpeta de salida: %s", job.output_dir);
     log_line (st, "Modelo whisper    : %s", model);
     log_line (st, "Idioma / Formato  : %s / %s", lang, fmt);
     log_line (st, "Backend solicitado : %s", config_get_transcription_backend ());
     log_line (st, "Backend efectivo   : %s",
               backend_to_string (backend_resolve (backend_from_string (
                   config_get_transcription_backend ()))));
-    log_line (st, "Archivos en cola  : %d", job.n_files);
-    log_line (st, "URLs en cola      : %d", job.n_urls);
+    if (folder == NULL) {
+        log_line (st, "Archivos en cola  : %d", job.n_files);
+        log_line (st, "URLs en cola      : %d", job.n_urls);
+    }
 
     update_status (st, t_ ("Procesando…"));
-
-    if (!controller_start (&job, on_controller_event, st)) {
-        update_status (st, t_ ("No se pudo iniciar el procesamiento."));
-        gtk_widget_set_sensitive (st->btn_process, TRUE);
-        g_free (model);
-        return FALSE;
-    }
+    g_free (folder_out);
     g_free (model);
-
-    /* Tray: trabajo activo. Reset del rastreo de fallos del lote. */
-    tray_set_state (TRAY_STATE_WORKING);
-    tray_set_progress (NULL, -1);
-    tray_set_model (model);
-    g_clear_pointer (&tray_last_failed, g_free);
-    if (tray_idle_timer != 0) {
-        g_source_remove (tray_idle_timer);
-        tray_idle_timer = 0;
-    }
     return TRUE;
 }
 
@@ -1275,6 +1245,8 @@ on_pref_model_finish (GObject *source, GAsyncResult *res, gpointer user_data)
         return;
     gchar *path = g_file_get_path (file);
     g_object_unref (file);
+    if (path == NULL)
+        return;
     gtk_editable_set_text (GTK_EDITABLE (st->entry_pref_model), path);
     g_free (path);
 }
@@ -1287,6 +1259,7 @@ on_pick_pref_model (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar modelo de whisper (.bin)"));
     gtk_file_dialog_open (dlg, GTK_WINDOW (st->window), NULL,
                           on_pref_model_finish, st);
+    g_object_unref (dlg);
 }
 
 static void
@@ -1305,8 +1278,7 @@ update_ytdlp_status (AppState *st)
     if (st->label_ytdlp_status == NULL)
         return;
 
-    gchar *tool_path = g_build_filename (g_get_user_data_dir (), "anatrans",
-                                         "tools", "yt-dlp", NULL);
+    gchar *tool_path = download_managed_tool_path ();
     const char *override = g_getenv ("ANATRANS_YTDLP_BIN");
     gchar *txt;
 
@@ -1338,6 +1310,8 @@ on_pref_download_finish (GObject *source, GAsyncResult *res, gpointer user_data)
 
     gchar *path = g_file_get_path (folder);
     g_object_unref (folder);
+    if (path == NULL)
+        return;
     gtk_editable_set_text (GTK_EDITABLE (st->entry_pref_download), path);
     g_free (path);
 }
@@ -1350,6 +1324,7 @@ on_pick_pref_download (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar carpeta de videos"));
     gtk_file_dialog_select_folder (dlg, GTK_WINDOW (st->window), NULL,
                                    on_pref_download_finish, st);
+    g_object_unref (dlg);
 }
 
 static void
@@ -1362,6 +1337,8 @@ on_pref_output_finish (GObject *source, GAsyncResult *res, gpointer user_data)
         return;
     gchar *path = g_file_get_path (folder);
     g_object_unref (folder);
+    if (path == NULL)
+        return;
     gtk_editable_set_text (GTK_EDITABLE (st->entry_pref_output), path);
     g_free (path);
 }
@@ -1374,6 +1351,7 @@ on_pick_pref_output (GtkButton *button, gpointer user_data)
     gtk_file_dialog_set_title (dlg, t_ ("Seleccionar carpeta de salida"));
     gtk_file_dialog_select_folder (dlg, GTK_WINDOW (st->window), NULL,
                                    on_pref_output_finish, st);
+    g_object_unref (dlg);
 }
 
 static void
@@ -1913,12 +1891,11 @@ build_ui (AppState *st, GtkApplication *app)
 
     /* ---- Lista de archivos --------------------------------------------- */
     st->list_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-    st->rows     = g_ptr_array_new ();
 
     st->list_placeholder =
-        gtk_label_new ("Sin archivos. Selecciona una carpeta o agrega archivos.");
+        gtk_label_new ("Sin archivos ni URL pendientes de procesamiento manual.");
     i18n_bind (st, st->list_placeholder, I18N_KIND_LABEL,
-               "Sin archivos. Selecciona una carpeta o agrega archivos.");
+               "Sin archivos ni URL pendientes de procesamiento manual.");
     gtk_label_set_xalign (GTK_LABEL (st->list_placeholder), 0.0f);
     gtk_widget_set_margin_top (st->list_placeholder, 8);
     gtk_box_append (GTK_BOX (st->list_box), st->list_placeholder);
@@ -2096,17 +2073,6 @@ build_ui (AppState *st, GtkApplication *app)
 static AppState *g_active_state = NULL;
 
 void
-gui_present (GApplication *app)
-{
-    if (g_active_state != NULL && g_active_state->window != NULL) {
-        gtk_window_present (GTK_WINDOW (g_active_state->window));
-        return;
-    }
-    if (app != NULL)
-        gui_activate (GTK_APPLICATION (app));
-}
-
-void
 gui_handle_open (GApplication *app, GFile **files, gint n_files,
                  const gchar *hint, gpointer user_data)
 {
@@ -2129,10 +2095,11 @@ gui_handle_open (GApplication *app, GFile **files, gint n_files,
                         g_file_peek_path (files[i]) ? g_file_peek_path (files[i]) : "?");
     }
 
+    guint before = g_active_state->files->len;
     append_paths_to_queue (g_active_state, paths);
     g_ptr_array_free (paths, TRUE);
-    log_line (g_active_state, "Solicitud externa: %d archivo(s) añadidos a la cola.",
-              n_files);
+    log_line (g_active_state, "Solicitud externa: %u archivo(s) añadidos a la cola.",
+              g_active_state->files->len - before);
     gtk_window_present (GTK_WINDOW (g_active_state->window));
 }
 
@@ -2194,7 +2161,9 @@ gui_activate (GtkApplication *app)
 
     /* Arranque: en modo sencillo, descargar automáticamente los modelos que
      * falten (solo la primera vez; después quedan cacheados). */
-    if (g_ascii_strcasecmp (config_get_model_mode (), "easy") == 0) {
+    const char *override = g_getenv ("WHISPER_MODEL");
+    if ((override == NULL || *override == '\0') &&
+        g_ascii_strcasecmp (config_get_model_mode (), "easy") == 0) {
         if (models_first_missing () != NULL) {
             log_line (st, "Faltan modelos del modo sencillo; iniciando descarga automática…");
             start_missing_download (st);

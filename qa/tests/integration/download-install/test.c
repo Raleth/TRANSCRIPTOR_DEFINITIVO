@@ -10,7 +10,6 @@
 #include <gio/gio.h>
 #include <glib.h>
 #include <glib/gstdio.h>
-#include <sys/stat.h>
 
 static gchar *g_xdg_data = NULL;   /* XDG_DATA_HOME aislado */
 static gchar *g_fixture_dir = NULL;
@@ -19,19 +18,13 @@ static gchar *g_tool_path = NULL;  /* ruta del binario gestionado */
 static gchar *
 make_fixture (const char *content, const char *sums_name)
 {
-    gchar *bin = g_build_filename (g_fixture_dir, "yt-dlp_linux", NULL);
+    gchar *bin = g_build_filename (g_fixture_dir, YTDLP_ASSET, NULL);
     g_assert_true (g_file_set_contents (bin, content, -1, NULL));
 
-    GSubprocess *p = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE, NULL,
-                                       "sha256sum", bin, NULL);
-    g_assert_nonnull (p);
-    gchar *stdout_buf = NULL;
-    g_assert_true (g_subprocess_communicate_utf8 (p, NULL, NULL,
-                                                  &stdout_buf, NULL, NULL));
-    gchar *hash = g_strndup (stdout_buf, strcspn (stdout_buf, " \t\n"));
-
+    gchar *hash = g_compute_checksum_for_string (G_CHECKSUM_SHA256, content, -1);
     gchar *sums = g_build_filename (g_fixture_dir, sums_name, NULL);
-    gchar *sums_content = g_strdup_printf ("%s  yt-dlp_linux\n", hash);
+    gchar *sums_content = g_strdup_printf ("%s  otro-" YTDLP_ASSET "\n%s  " YTDLP_ASSET "\n",
+                                           "0000000000000000000000000000000000000000000000000000000000000000", hash);
     g_assert_true (g_file_set_contents (sums, sums_content, -1, NULL));
 
     g_free (hash);
@@ -44,8 +37,8 @@ static void
 set_urls (const char *bin, const char *sums_name)
 {
     gchar *sums = g_build_filename (g_fixture_dir, sums_name, NULL);
-    gchar *bin_url = g_strdup_printf ("file://%s", bin);
-    gchar *sums_url = g_strdup_printf ("file://%s", sums);
+    gchar *bin_url = g_filename_to_uri (bin, NULL, NULL);
+    gchar *sums_url = g_filename_to_uri (sums, NULL, NULL);
     g_setenv ("ANATRANS_YTDLP_URL", bin_url, TRUE);
     g_setenv ("ANATRANS_YTDLP_SUMS_URL", sums_url, TRUE);
     g_free (bin_url);
@@ -56,26 +49,25 @@ set_urls (const char *bin, const char *sums_name)
 static void
 reset_tool_dir (void)
 {
-    g_mkdir_with_parents (g_path_get_dirname (g_tool_path), 0755);
+    gchar *dir = g_path_get_dirname (g_tool_path);
+    g_mkdir_with_parents (dir, 0755);
+    g_free (dir);
     g_remove (g_tool_path);
-    gchar *part = g_strdup_printf ("%s.part", g_tool_path);
-    gchar *sums = g_strdup_printf ("%s.part.sums", g_tool_path);
-    g_remove (part);
-    g_remove (sums);
-    g_free (part);
-    g_free (sums);
+
 }
 
 /* Tras una instalación correcta solo el binario existe: sin residuos. */
 static void
 assert_no_leftovers (void)
 {
-    gchar *part = g_strdup_printf ("%s.part", g_tool_path);
-    gchar *sums = g_strdup_printf ("%s.part.sums", g_tool_path);
-    g_assert_false (g_file_test (part, G_FILE_TEST_EXISTS));
-    g_assert_false (g_file_test (sums, G_FILE_TEST_EXISTS));
-    g_free (part);
-    g_free (sums);
+    gchar *dir = g_path_get_dirname (g_tool_path);
+    GDir *files = g_dir_open (dir, 0, NULL);
+    g_assert_nonnull (files);
+    const char *name;
+    while ((name = g_dir_read_name (files)) != NULL)
+        g_assert_null (strstr (name, ".part."));
+    g_dir_close (files);
+    g_free (dir);
 }
 
 static void
@@ -90,7 +82,7 @@ test_install_valid_checksum (void)
 {
     GError *error = NULL;
     reset_tool_dir ();
-    gchar *bin = make_fixture ("#!/bin/sh\nexit 0\n", "valid.sums");
+    gchar *bin = make_fixture ("fixture", "valid.sums");
     set_urls (bin, "valid.sums");
 
     gchar *tool = download_ensure_ytdlp (&error);
@@ -115,14 +107,9 @@ test_install_corrupt_checksum (void)
     gchar *other = g_build_filename (g_fixture_dir, "otro", NULL);
     g_assert_true (g_file_set_contents (other, "contenido B\n", -1, NULL));
 
-    GSubprocess *p = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE, NULL,
-                                       "sha256sum", other, NULL);
-    gchar *stdout_buf = NULL;
-    g_assert_true (g_subprocess_communicate_utf8 (p, NULL, NULL,
-                                                  &stdout_buf, NULL, NULL));
-    gchar *hash = g_strndup (stdout_buf, strcspn (stdout_buf, " \t\n"));
+    gchar *hash = g_compute_checksum_for_string (G_CHECKSUM_SHA256, "contenido B\n", -1);
     gchar *sums = g_build_filename (g_fixture_dir, "corrupt.sums", NULL);
-    gchar *content = g_strdup_printf ("%s  yt-dlp_linux\n", hash);
+    gchar *content = g_strdup_printf ("%s  " YTDLP_ASSET "\n", hash);
     g_assert_true (g_file_set_contents (sums, content, -1, NULL));
     set_urls (bin, "corrupt.sums");
 
@@ -163,8 +150,8 @@ static void
 test_existing_binary_reused_without_download (void)
 {
     reset_tool_dir ();
-    g_assert_true (g_file_set_contents (g_tool_path, "#!/bin/sh\nexit 0\n", -1, NULL));
-    g_assert_cmpint (g_chmod (g_tool_path, 0755), ==, 0);
+    g_assert_true (g_file_set_contents (g_tool_path, "fixture", -1, NULL));
+    g_assert_cmpint (g_chmod (g_tool_path, ANA_TOOL_MODE), ==, 0);
 
     /* URLs imposibles: si intentara descargar, fallaría */
     g_setenv ("ANATRANS_YTDLP_URL", "file:///no-existe/binario", TRUE);
@@ -187,13 +174,12 @@ main (int argc, char **argv)
     GError *error = NULL;
     g_xdg_data = g_dir_make_tmp ("anatrans-install-test-XXXXXX", &error);
     g_assert_no_error (error);
-    g_setenv ("XDG_DATA_HOME", g_xdg_data, TRUE);
+    g_setenv ("ANATRANS_DATA_DIR", g_xdg_data, TRUE);
 
     g_fixture_dir = g_dir_make_tmp ("anatrans-install-fixture-XXXXXX", &error);
     g_assert_no_error (error);
 
-    g_tool_path = g_build_filename (g_get_user_data_dir (), "anatrans",
-                                    "tools", "yt-dlp", NULL);
+    g_tool_path = download_managed_tool_path ();
 
     g_test_add_func ("/download-install/valid-checksum",
                      test_install_valid_checksum);
@@ -208,7 +194,21 @@ main (int argc, char **argv)
 
     g_unsetenv ("ANATRANS_YTDLP_URL");
     g_unsetenv ("ANATRANS_YTDLP_SUMS_URL");
-    g_unsetenv ("XDG_DATA_HOME");
+    g_unsetenv ("ANATRANS_DATA_DIR");
+    reset_tool_dir ();
+    gchar *tools = g_path_get_dirname (g_tool_path);
+    g_rmdir (tools);
+    g_free (tools);
+    g_rmdir (g_xdg_data);
+    GDir *files = g_dir_open (g_fixture_dir, 0, NULL);
+    const char *name;
+    while ((name = g_dir_read_name (files)) != NULL) {
+        gchar *file = g_build_filename (g_fixture_dir, name, NULL);
+        g_remove (file);
+        g_free (file);
+    }
+    g_dir_close (files);
+    g_rmdir (g_fixture_dir);
     g_free (g_tool_path);
     g_free (g_fixture_dir);
     g_free (g_xdg_data);

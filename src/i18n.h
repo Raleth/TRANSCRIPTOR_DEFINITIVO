@@ -10,13 +10,12 @@ G_BEGIN_DECLS
  *
  * [PROYECTO]    Ana-Trans: catálogos po/, cambio de idioma sin reiniciar y
  *               callback de re-render para la GUI y metadatos por catálogo.
- * [DEPENDENCIA] gettext (libintl, librería del sistema), GLib.
+ * [DEPENDENCIA] gettext (libintl), GLib.
  *
  * Convención: la GUI marca cada texto con i18n_t() (o el alias t()); los
- * msgid son las cadenas en español (idioma base). Los catálogos se compilan
- * de po/*.po a locale/<lang>/LC_MESSAGES/transcriptor.mo y sus metadatos a
- * locale/<lang>/transcriptor.lang (ver scripts/build-mo.sh); ambos se cargan
- * desde I18N_LOCALEDIR.
+ * msgid son las cadenas en español (idioma base). CMake compila los PO del
+ * directorio po/ y genera los metadatos transcriptor.lang. La aplicación
+ * busca esos recursos junto al ejecutable o en TRANSCRIPTOR_LOCALEDIR.
  */
 
 /* Inicializa gettext y aplica el idioma pedido. Idempotente. */

@@ -2,6 +2,11 @@
 # Cada test vive en qa/tests/<categoria>/<nombre>/ con un descriptor test.cmake
 # que llama a ana_add_test(). No editar este archivo al añadir tests.
 
+option(ANA_TEST_LOCAL_IPC "Probar HTTP en loopback y el bus privado de Linux" OFF)
+option(ANA_TEST_GUI "Probar apertura y cierre de GTK en una sesión gráfica" OFF)
+
+add_executable(fake_ytdlp fixtures/fake_ytdlp.c)
+target_link_libraries(fake_ytdlp PRIVATE ana_download)
 function(ana_add_test)
     cmake_parse_arguments(QA "" "NAME;CATEGORY" "SOURCES;LIBRARIES;DEFINITIONS;DEPENDS" ${ARGN})
 
@@ -30,7 +35,14 @@ function(ana_add_test)
         add_dependencies(${QA_NAME} i18n_mo)
     endif()
 
-    add_test(NAME ${QA_NAME} COMMAND ${QA_NAME})
+    if(QA_NAME STREQUAL "download_test" OR QA_NAME STREQUAL "controller_download_test")
+        add_dependencies(${QA_NAME} fake_ytdlp)
+        add_test(NAME ${QA_NAME} COMMAND ${QA_NAME})
+        set_tests_properties(${QA_NAME} PROPERTIES ENVIRONMENT
+            "ANATRANS_YTDLP_BIN=$<TARGET_FILE:fake_ytdlp>")
+    else()
+        add_test(NAME ${QA_NAME} COMMAND ${QA_NAME})
+    endif()
     set_tests_properties(${QA_NAME} PROPERTIES LABELS "${QA_CATEGORY}")
     if(QA_DEPENDS)
         set_tests_properties(${QA_NAME} PROPERTIES DEPENDS "${QA_DEPENDS}")

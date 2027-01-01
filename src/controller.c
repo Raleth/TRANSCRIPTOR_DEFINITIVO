@@ -9,6 +9,7 @@
 #include "controller.h"
 
 /* módulos del proyecto */
+#include "batch.h"
 #include "config.h"
 #include "download.h"
 #include "formats.h"
@@ -32,13 +33,15 @@ typedef struct {
     char             *format_id;
     char             *backend_id;
     char             *download_model_id; /* descarga en curso */
-    gint              cancel_flag;      /* e03s02: 1 = cancelar el lote entre archivos */
     ControllerEventCb event_cb;
     gpointer          user_data;
     GThread          *thread;
 } ControllerState;
 
 static ControllerState *state = NULL;
+/* Solo avanza en el hilo principal y después de unir el hilo de trabajo.
+ * Un idle pendiente nunca debe tocar una ventana o un lote de otra sesión. */
+static guint64 controller_session;
 
 /* ---------------------------------------------------------------------------
  * Entrega de eventos al main loop
@@ -46,6 +49,7 @@ static ControllerState *state = NULL;
 
 typedef struct {
     ControllerEvent   event;
+    guint64           session;
     ControllerEventCb cb;
     gpointer          user_data;
     char             *file;
@@ -60,16 +64,18 @@ static gboolean
 dispatch_idle (gpointer user_data)
 {
     EventDispatch *d = user_data;
+    if (state == NULL || d->session != controller_session)
+        return G_SOURCE_REMOVE;
 
-    if (d->cb != NULL)
-        d->cb (&d->event, d->user_data);
-
-    /* la limpieza del estado se hace en el hilo del main loop */
+    /* Liberar el lote antes de notificar el final para permitir un nuevo trabajo.
+     * En una descarga múltiple, MODELS_SYNCED es el último evento. */
     if (d->event.type == CONTROLLER_EVENT_FINISHED ||
-        d->event.type == CONTROLLER_EVENT_DOWNLOAD_FINISHED ||
+        (d->event.type == CONTROLLER_EVENT_DOWNLOAD_FINISHED && d->event.file != NULL) ||
         d->event.type == CONTROLLER_EVENT_MODELS_SYNCED)
         controller_finish_locked ();
 
+    if (d->cb != NULL)
+        d->cb (&d->event, d->user_data);
     return G_SOURCE_REMOVE;
 }
 
@@ -90,6 +96,7 @@ publish_event (ControllerEventType type, int done, int total, int file_percent,
 {
     EventDispatch *d = g_new0 (EventDispatch, 1);
 
+    d->session            = controller_session;
     d->event.type         = type;
     d->event.done         = done;
     d->event.total        = total;
@@ -137,8 +144,6 @@ controller_worker (gpointer user_data)
         g_ptr_array_add (all, g_strdup (state->files[i]));
 
     for (int i = 0; i < state->n_urls; i++) {
-        if (g_atomic_int_get (&state->cancel_flag))
-            break;
         publish_event (CONTROLLER_EVENT_DOWNLOAD_PROGRESS, i, state->n_urls,
                        0, 0, state->urls[i], "descargando", NULL, FALSE);
         GError *err = NULL;
@@ -159,7 +164,7 @@ controller_worker (gpointer user_data)
         }
     }
 
-    int ok = process_run_batch ((const char *const *) all->pdata,
+    int ok = all->len == 0 ? 0 : process_run_batch ((const char *const *) all->pdata,
                                 (int) all->len,
                                 state->output_dir,
                                 state->model_path,
@@ -168,12 +173,12 @@ controller_worker (gpointer user_data)
                                 writer,
                                 on_batch_progress,
                                 on_batch_report,
-                                state,
-                                &state->cancel_flag);
+                                state);
 
-    /* último evento: finalización (la limpieza la hace dispatch_idle) */
-    publish_event (CONTROLLER_EVENT_FINISHED, 0, (int) all->len, 0, ok,
-                   NULL, NULL, NULL, FALSE);
+    /* Una descarga fallida también forma parte del total solicitado. */
+    int total = state->n_files + state->n_urls;
+    publish_event (CONTROLLER_EVENT_FINISHED, 0, total, 0, ok,
+                   NULL, NULL, NULL, ok == total);
     g_ptr_array_free (all, TRUE);
     return NULL;
 }
@@ -302,7 +307,10 @@ controller_start (const ControllerJob *job, ControllerEventCb event_cb,
     controller_init ();
 
     if (job == NULL || job->output_dir == NULL || job->model_path == NULL ||
-        (job->n_files <= 0 && job->n_urls <= 0))
+        job->n_files < 0 || job->n_urls < 0 ||
+        (job->n_files > 0 && job->files == NULL) ||
+        (job->n_urls > 0 && job->urls == NULL) ||
+        (job->n_files == 0 && job->n_urls == 0))
         return FALSE;
     if (state->running)
         return FALSE;
@@ -329,10 +337,45 @@ controller_start (const ControllerJob *job, ControllerEventCb event_cb,
     state->user_data   = user_data;
     state->running     = TRUE;
     state->thread      = NULL;
-    g_atomic_int_set (&state->cancel_flag, 0);
 
     state->thread = g_thread_new ("controller", controller_worker, NULL);
     return TRUE;
+}
+
+int
+controller_start_folder (const char *folder, const ControllerJob *settings,
+                         ControllerEventCb event_cb, gpointer user_data,
+                         GError **error)
+{
+    g_return_val_if_fail (settings != NULL, -1);
+    if (controller_is_running ()) {
+        g_set_error_literal (error, G_FILE_ERROR, G_FILE_ERROR_AGAIN,
+                             "Ya hay un procesamiento en curso.");
+        return -1;
+    }
+
+    GPtrArray *files = batch_scan_folder (folder, error);
+    if (files == NULL)
+        return -1;
+    if (files->len == 0) {
+        batch_free_file_list (files);
+        return 0;
+    }
+
+    /* controller_start copia las rutas antes de devolver el control. */
+    ControllerJob job = *settings;
+    job.files = (char **) files->pdata;
+    job.n_files = (int) files->len;
+    job.urls = NULL;
+    job.n_urls = 0;
+    gboolean started = controller_start (&job, event_cb, user_data);
+    batch_free_file_list (files);
+    if (!started) {
+        g_set_error_literal (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
+                             "No se pudo iniciar el procesamiento.");
+        return -1;
+    }
+    return job.n_files;
 }
 
 gboolean
@@ -383,25 +426,12 @@ controller_is_running (void)
 }
 
 void
-controller_cancel (void)
-{
-    if (state == NULL)
-        return;
-    g_atomic_int_set (&state->cancel_flag, 1);
-}
-
-void
 controller_shutdown (void)
 {
     if (state == NULL)
         return;
 
-    if (state->running) {
-        /* esperar a que termine el lote y liberar */
-        if (state->thread != NULL)
-            g_thread_join (state->thread);
-        state->running = FALSE;
-    }
     controller_finish_locked ();
+    controller_session++;
     g_clear_pointer (&state, g_free);
 }
